@@ -339,3 +339,9 @@ de $1.400 a distinta hora) siguen sonando los dos.
 - **Error real en Ajustes → Facturación:** si la casilla «Siguiente factura» quedaba vacía o con letras al salir, la numeración volvía a 1 sin avisar y las facturas nuevas repetían números. Ahora queda igual (y avisa). Bajar la numeración pregunta primero; subirla se guarda directo.
 - **Número de Nequi:** cambiarlo o borrarlo se guardaba solo al salir de la casilla; es el número al que pagan los clientes. Ahora pregunta. Poner el primero se guarda directo.
 - Prueba nueva: `ajustesseguro1996` (con el código viejo la numeración se iba a 1).
+
+## 1.99.97 — Pagos de Nequi contados y anunciados dos veces (servidor)
+- Diagnóstico nuevo en `diagnostico-pagos.yml` («mismo_aviso_varias_veces», sin textos): en 3 días hubo 27 avisos de Nequi con EXACTAMENTE el mismo texto (mismo valor, misma persona y la misma fecha y hora del banco, «…el 27/11/2026 a las 8:11 a.m.») que entraron dos veces desde el Samsung, de 1 segundo a 76 minutos después. Cada uno quedó como dos pagos y se anunció dos veces.
+- Causa: la app del celular arma el número de cada aviso con la hora de Android. Si relee el mismo aviso (desde la lista de respaldo, o porque Nequi lo vuelve a publicar), llega con otro número y el servidor lo tomaba como un pago nuevo.
+- Arreglo en el servidor, que sirve también para el Samsung con la app vieja: si el texto trae la fecha Y la hora del banco, el mismo texto es el mismo pago aunque llegue con otro número. Dos pagos iguales a OTRA hora del banco siguen contando como dos, y los avisos sin hora (DaviPlata «le pasó $200») siguen como antes.
+- Pruebas del servidor: `avisos.test.js` 2d (con el código viejo falla: lo contaba dos veces).

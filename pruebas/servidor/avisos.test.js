@@ -40,6 +40,19 @@ async function pruebas(sb) {
   let l = await pagos(NEG);
   chk('2. Quedan exactamente 2 pagos de $200 aprobados por DaviPlata', l.length === 2 && l.every((x) => x.monto === 200 && x.estado === 'aprobado' && /DAVIPLATA/i.test(x.metodo)), l);
 
+  // 2d. 1.99.97: el MISMO aviso con la fecha y hora del banco que vuelve a llegar con OTRO ID (el celular lo releyó) es el
+  // mismo pago: no se cuenta ni se anuncia otra vez (caso real: 27 veces en 3 días en el Samsung del dueño).
+  { const BRE = 'Nequi | Nequi | Nequi: Tu negocio TIENDA VITO recibio $8.100 de ANA RUIZ el 27/11/2026 a las 8:11 a.m. a través de Bre-B - Vende mas con Nequi Negocios.';
+    const antes = (await pagos(NEG)).length;
+    const b1 = await aviso(dev.token, JSON.stringify({ text: BRE, id: 'and-k9:1764248000000:77' }));
+    const b2 = await aviso(dev.token, JSON.stringify({ text: BRE, id: 'and-k9:1764248380000:77' }));          // releído 6 min después
+    const b3 = await aviso(dev.token, JSON.stringify({ text: BRE, id: 'R:and-k9:1764252561000:77' }));        // y desde la reserva
+    chk('2d. Aviso con fecha y hora del banco → un pago de $8.100', b1.j.ok && b1.j.pago && b1.j.monto === 8100, b1.j);
+    chk('2d. El mismo aviso releído con OTRO ID (6 min y 76 min después) → duplicado, no otro pago', b2.j.duplicado === true && b3.j.duplicado === true, [b2.j, b3.j]);
+    const b4 = await aviso(dev.token, JSON.stringify({ text: BRE.replace('a las 8:11', 'a las 8:17'), id: 'and-k9:1764248420000:78' }));
+    chk('2d. Otro pago igual pero a OTRA hora del banco (8:17) → sí es otro pago', b4.j.ok && b4.j.pago && b4.j.pago !== b1.j.pago && !b4.j.duplicado, b4.j);
+    chk('2d. Quedan exactamente 2 pagos nuevos (8:11 y 8:17)', (await pagos(NEG)).length === antes + 2); }
+
   // 3. MacroDroid (texto plano sin ID): la misma notificación en 2 minutos cuenta una vez (como antes)
   const TXT2 = 'Nequi | Nequi | ANA GOMEZ te envió $15.000';
   const m1 = await aviso(dev.token, TXT2), m2 = await aviso(dev.token, TXT2);
@@ -91,7 +104,7 @@ async function pruebas(sb) {
   const base8 = A.leerAviso('Nequi | Nequi | ANA te envió $9.000');
   chk('8. Una pista sin valor o con un valor raro no cambia nada', JSON.stringify(A.conPista(base8, { monto: 0 }, '')) === JSON.stringify(base8) && JSON.stringify(A.conPista(base8, { monto: '9.5' }, '')) === JSON.stringify(base8) && A.conPista(null, null, 'x') === null);
   l = await pagos(NEG);
-  chk('Total: 4 pagos (2 de $200, $15.000 y $7.500)', l.length === 4, l);
+  chk('Total: 6 pagos (2 de $200, 2 de $8.100 a distinta hora del banco, $15.000 y $7.500)', l.length === 6, l);
 }
 
 (async () => {
