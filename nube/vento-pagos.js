@@ -504,16 +504,24 @@
         ch.on('broadcast', { event: 'p' }, function(){ est.ultimoAvisoVivo = Date.now(); sincronizar(); })
           .on('broadcast', { event: 'prueba' }, function(m){ var d = miDispositivo(), x = m && (m.payload || m); if(!window.VentoAndroid && d && x && x.d === d.id){ if(typeof x.s === 'boolean') lsSet(K_SUENA, x.s); probarAqui(); } })
           .subscribe(function(st){
-            if(st === 'SUBSCRIBED'){ est.avisoVivoOk = true; sincronizar(); return; }   // recién conectado: lo que llegó sin conexión
+            if(st === 'SUBSCRIBED'){ est.avisoVivoOk = true; est.avisoVivoDesde = Date.now(); sincronizar(); return; }   // recién conectado: lo que llegó sin conexión
             if(cerrado || !(st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED')) return;
             cerrado = true; est.avisoVivoOk = false;
             if(est.avisoVivo === ch) est.avisoVivo = null;
             try{ Promise.resolve(c.removeChannel(ch)).catch(function(){}); }catch(e){}
-            setTimeout(conectarAvisoVivo, 3000);
+            // 1.99.97: antes se reconectaba cada 3 s sin fin (y cada vez pedía la lista de pagos): unas 130.000 consultas al
+            // día con 2 celulares cuando el canal se caía seguido. Ahora espera más cada vez que se cae enseguida (3 s, 6 s,
+            // 12 s… hasta 5 min); si duró conectado más de 1 minuto, vuelve a empezar en 3 s. Los pagos se siguen revisando
+            // aparte (y la app Android los avisa sola).
+            est.avisoVivoFallas = (est.avisoVivoDesde && Date.now() - est.avisoVivoDesde > 60000) ? 0 : (est.avisoVivoFallas || 0) + 1;
+            est.avisoVivoDesde = 0;
+            setTimeout(conectarAvisoVivo, avisoVivoEspera());
           });
       });
-    }).catch(function(){ if(est.avisoVivo === 'conectando') est.avisoVivo = null; setTimeout(conectarAvisoVivo, 15000); });
+    }).catch(function(){ if(est.avisoVivo === 'conectando') est.avisoVivo = null; est.avisoVivoFallas = (est.avisoVivoFallas || 0) + 1; setTimeout(conectarAvisoVivo, Math.max(15000, avisoVivoEspera())); });
   }
+  function avisoVivoEspera(){ var f = Math.max(0, (est.avisoVivoFallas || 0) - 1); return Math.min(300000, 3000 * Math.pow(2, Math.min(f, 7))); }
+  window.ventoPagosAvisoVivoEspera = avisoVivoEspera;   // para las pruebas
 
   function conectarTiempoReal(){
     var n = negocio(); if(!n || est.canal) return;
