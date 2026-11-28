@@ -6,6 +6,8 @@
 //  2. Lo que agrega OTRO celular igual llega enseguida (el aviso al instante sigue funcionando).
 //  3. Si la conexión de pagos al instante se cae seguido, la espera crece (3 s, 6 s, 12 s… hasta 5 min).
 //  4. El total de consultas del celular quieto en 60 s es bajo (≤ 40; antes 108).
+//  5. Al volver a abrir la app (Android la cierra por memoria), NO baja todo el negocio (~870 KB en el del dueño): baja
+//     solo los cambios desde la copia guardada en el celular, y lo que hizo el otro celular mientras tanto sí está.
 'use strict';
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 const fs = require('fs');
@@ -32,7 +34,7 @@ if(!process.env.VENTO_LOGS) for(const k of ['log', 'warn', 'error']){ const orig
       await ctx.route('**/*', rt => { const u = new URL(rt.request().url()); return (u.hostname === 'localhost' || u.hostname === '127.0.0.1') ? rt.continue() : rt.abort(); });
       await enrutar(ctx, sb);
       const p = await ctx.newPage(); p.on('pageerror', e => errs.push(nombre + ': ' + e.message));
-      const pedidos = []; p.on('request', r => { const u = r.url(); if(/\/(rest|realtime|functions|auth)\/v1\//.test(u)) pedidos.push({ t: Date.now(), m: r.method(), u: u.replace(/^https?:\/\/[^/]+/, '').split('?')[0] }); });
+      const pedidos = []; p.on('request', r => { const u = r.url(); if(/\/(rest|realtime|functions|auth)\/v1\//.test(u)) pedidos.push({ t: Date.now(), m: r.method(), u: u.replace(/^https?:\/\/[^/]+/, '').split('?')[0], q: (u.split('?')[1] || '') }); });
       await p.goto(BASE + '/index.html');
       await p.waitForSelector('#authOverlay:not([hidden])', { timeout: 15000 });
       await p.waitForFunction(() => window.ventoNube && window.ventoNube.crearCuenta, null, { timeout: 15000 });
@@ -69,5 +71,19 @@ if(!process.env.VENTO_LOGS) for(const k of ['log', 'warn', 'error']){ const orig
     const esperas = await A.p.evaluate(() => { const f = window.ventoPagosAvisoVivoEspera; if(!f) return null; const e = window.ventoPagos.estado(); const antes = e.avisoVivoFallas;
       const r = [1, 2, 3, 4, 9, 30].map(n => { e.avisoVivoFallas = n; return f(); }); e.avisoVivoFallas = antes; return r; });
     chk('3. Si la conexión de pagos se cae seguido, la espera crece: 3 s, 6 s, 12 s, 24 s… hasta 5 min', JSON.stringify(esperas) === JSON.stringify([3000, 6000, 12000, 24000, 300000, 300000]), esperas);
+
+    // ===== 5. Volver a abrir la app no baja todo el negocio =====
+    await A.p.waitForTimeout(3000);
+    await B.p.evaluate(() => { data.products.push({ id: 'p-urea', name: 'Urea', price: 120000, categoryId: null }); saveData(); });
+    await B.p.waitForTimeout(4000);                                   // que B lo suba
+    const antesRec = A.pedidos.length;
+    await A.p.reload();
+    await esperar(A.p, () => typeof data !== 'undefined' && data && window.ventoNube && !!window.ventoNube.negocio(), null, 20000);
+    const vio = await esperar(A.p, () => data.products.some(x => x.name === 'Urea'), null, 25000);
+    const recarga = A.pedidos.slice(antesRec).filter(x => x.u === '/rest/v1/datos_negocio' && x.m === 'GET');
+    const completas = recarga.filter(x => /select=datos/.test(decodeURIComponent(x.q)));
+    console.log('   (al volver a abrir: ' + recarga.length + ' consultas de la versión, ' + completas.length + ' bajadas completas)');
+    chk('5. Al volver a abrir, A tiene lo que B agregó mientras tanto (Urea)', vio);
+    chk('5. … y NO bajó todo el negocio otra vez (solo los cambios)', completas.length === 0, recarga.map(x => decodeURIComponent(x.q)).slice(0, 6));
   }
 })();

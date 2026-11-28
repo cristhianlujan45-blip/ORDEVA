@@ -109,7 +109,7 @@
   // ---------- Copia «base» (lo último que se sincronizó) para poder mezclar ----------
   var idb = null;
   var baseTarde = false;   // 1.99.15: la última lectura de la copia de referencia se agotó (no es lo mismo que «no hay copia»)
-  function base(op, val){
+  function base(op, val, pre){
     return new Promise(function(ok0){
       var listo = false, ok = function(v){ if(!listo){ listo = true; ok0(v); } };
       if(op === 'get') baseTarde = false;
@@ -117,7 +117,7 @@
       try{
         var abrir = idb ? Promise.resolve(idb) : new Promise(function(a, b){ var r = indexedDB.open('vento-nube', 1); r.onupgradeneeded = function(){ r.result.createObjectStore('kv'); }; r.onsuccess = function(){ idb = r.result; a(idb); }; r.onerror = b; });
         abrir.then(function(db){
-          var tx = db.transaction('kv', op === 'get' ? 'readonly' : 'readwrite'), s = tx.objectStore('kv'), k = 'base_' + ((st.negocio && st.negocio.id) || '');
+          var tx = db.transaction('kv', op === 'get' ? 'readonly' : 'readwrite'), s = tx.objectStore('kv'), k = (pre || 'base_') + ((st.negocio && st.negocio.id) || '');
           var q = op === 'get' ? s.get(k) : s.put(val, k);
           q.onsuccess = function(){ ok(op === 'get' ? q.result || null : true); }; q.onerror = function(){ ok(null); };
         }, function(){ ok(null); });
@@ -130,7 +130,22 @@
   var baseMem = null, baseMemDe = '', baseVer = -1;   // baseVer: la versión de la nube a la que corresponde baseMem
   var negId = function(){ return (st.negocio && st.negocio.id) || ''; };
   function baseGet(){ return baseMem && baseMemDe === negId() ? Promise.resolve(baseMem) : base('get'); }
-  function basePut(v, ver){ baseMem = v; baseMemDe = negId(); baseVer = ver == null ? -1 : ver; return base('put', v); }
+  // 1.99.97: la copia se guarda también CON su versión de la nube («basev_»). Así, al volver a abrir la app (o cuando Android
+  // la cierra por memoria) se bajan solo los cambios desde esa versión y no todo el negocio (~870 KB cada vez): eso era
+  // gran parte de lo que gastó el plan gratis de Supabase.
+  function basePut(v, ver){ baseMem = v; baseMemDe = negId(); baseVer = ver == null ? -1 : ver; if(baseVer >= 1) base('put', { ver: baseVer, doc: v }, 'basev_'); return base('put', v); }
+  var baseVLeidaDe = '';
+  function baseConVersion(){
+    if(baseMem && baseMemDe === negId() && baseVer >= 1) return Promise.resolve(true);
+    if(baseVLeidaDe === negId()) return Promise.resolve(false);       // una vez por sesión y negocio
+    var de = negId(); baseVLeidaDe = de;
+    return base('get', null, 'basev_').then(function(r){
+      if(de !== negId() || !r || !(r.ver >= 1) || !esObj(r.doc)) return false;
+      if(baseMem && baseMemDe === de && baseVer >= 1) return true;     // mientras tanto llegó una más nueva
+      baseMem = r.doc; baseMemDe = de; baseVer = r.ver; traza('base-guardada', r.doc, { ver: r.ver });
+      return true;
+    });
+  }
 
   /* ---------- 1.69.0: sincronizar SOLO lo que cambió ----------
      En vez del negocio completo, se mandan las partes que cambiaron frente a la base (lo último que la nube tiene de este
@@ -200,12 +215,13 @@
   var noExiste = function(e){ var m = String((e && (e.message || e.code)) || ''); return /guardar_cambios|PGRST202|does not exist|no existe|404/i.test(m) && !/conflicto/.test(m); };
   // Bajar solo lo que cambió desde la base. Si falta algo, null (y se baja todo como siempre).
   function leerCambios(){
+    if(!partesNo && parchesSeguidos < 300 && !(baseMem && baseMemDe === negId() && baseVer >= 1)) return baseConVersion().then(function(si){ return si ? leerCambios() : null; });
     if(partesNo || !baseMem || baseMemDe !== negId() || baseVer < 1 || parchesSeguidos >= 300) return Promise.resolve(null);   // 1.99.97: antes cada 40 cambios se bajaba TODO el negocio (~870 KB)
     var desde = baseVer, id = negId();
     return conTiempo(cliente().then(function(c){
       return Promise.all([
         c.from('datos_negocio').select('version').eq('negocio_id', id).maybeSingle(),
-        c.from('datos_cambios').select('version,cambios').eq('negocio_id', id).gt('version', desde).order('version', { ascending: true }).limit(80)
+        c.from('datos_cambios').select('version,cambios').eq('negocio_id', id).gt('version', desde).order('version', { ascending: true }).limit(300)
       ]);
     }), T.rpc, 'cambios').then(function(r){
       if(r[0].error || r[1].error || !r[0].data) return null;
