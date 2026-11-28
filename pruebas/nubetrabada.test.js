@@ -80,7 +80,9 @@ if(!process.env.VENTO_LOGS) for(const k of ['log', 'warn', 'error']){
     chk('1. A no quedó ocupado subiendo', await esperar(A.p, () => !window.ventoNube._ocupado().subiendo, null, 8000));
 
     // ===== 2. Sin tope en la llamada: el vigilante suelta la sincronización trabada =====
-    await A.p.evaluate(() => { const T = window.ventoNube._tiempos; T.rpc = 1e9; T.trabada = 4000; });
+    await A.p.evaluate(() => { const T = window.ventoNube._tiempos; T.rpc = 1e9; T.trabada = 4000;
+      // 1.99.97: se anota también al momento de reportarlo (el envío al servidor lo saca de «pendientes» antes de mirar).
+      const f = window.ventoError; window.__errEnviados = []; window.ventoError = function(){ window.__errEnviados.push({ mensaje: arguments[1] }); return f && f.apply(this, arguments); }; });
     await colgarGuardado(A, 1);
     await agregar(A.p, 'Limón de A');
     chk('2. A quedó trabado subiendo (la llamada nunca vuelve)', await esperar(A.p, () => window.ventoNube._ocupado().subiendo, null, 3000));
