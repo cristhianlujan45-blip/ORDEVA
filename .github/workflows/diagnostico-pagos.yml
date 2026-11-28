@@ -74,6 +74,18 @@ jobs:
                 from pago_eventos e left join dispositivos d on d.id::text = e.cuerpo->>'dispositivo'
                 where e.recibido_en > now() - interval '72 hours' and e.proveedor = 'dispositivo'
                 group by 1 order by 2 desc limit 10) x),
+            -- 1.99.97: el MISMO texto de aviso de pago (mismo valor, persona y hora del banco) que entró como pago más de una
+            -- vez (llegó con otro id de aviso). Sin textos: solo cuántas veces, con cuánto tiempo entre medio y en qué equipos.
+            'mismo_aviso_varias_veces', (select coalesce(json_agg(x order by x.primero desc), '[]') from (
+                select left(e.negocio_id::text, 8) neg, count(*) veces, count(distinct e.cuerpo->>'dispositivo') equipos,
+                       (min(e.recibido_en) at time zone 'America/Bogota')::text primero,
+                       round(extract(epoch from max(e.recibido_en) - min(e.recibido_en))) seg_entre,
+                       (select count(*) from pagos pg where pg.negocio_id = e.negocio_id and pg.proveedor = 'dispositivo'
+                          and pg.creado_en between min(e.recibido_en) - interval '5 seconds' and max(e.recibido_en) + interval '5 seconds') pagos_en_ese_rato
+                from pago_eventos e
+                where e.recibido_en > now() - interval '72 hours' and e.proveedor = 'dispositivo' and e.resultado in ('recibido', 'procesado')
+                group by e.negocio_id, md5(lower(regexp_replace(coalesce(e.cuerpo->>'texto', ''), '\s+', ' ', 'g')))
+                having count(*) > 1 limit 40) x),
             'avisos_por_minuto_hoy', (select coalesce(json_agg(x), '[]') from (
                 select to_char(date_trunc('minute', e.recibido_en at time zone 'America/Bogota'), 'MM-DD HH24:MI') minuto,
                        left(coalesce(d.plataforma, '?'), 40) equipo, count(*) n
