@@ -345,3 +345,17 @@ de $1.400 a distinta hora) siguen sonando los dos.
 - Causa: la app del celular arma el número de cada aviso con la hora de Android. Si relee el mismo aviso (desde la lista de respaldo, o porque Nequi lo vuelve a publicar), llega con otro número y el servidor lo tomaba como un pago nuevo.
 - Arreglo en el servidor, que sirve también para el Samsung con la app vieja: si el texto trae la fecha Y la hora del banco, el mismo texto es el mismo pago aunque llegue con otro número. Dos pagos iguales a OTRA hora del banco siguen contando como dos, y los avisos sin hora (DaviPlata «le pasó $200») siguen como antes.
 - Pruebas del servidor: `avisos.test.js` 2d (con el código viejo falla: lo contaba dos veces).
+
+## 1.99.97 — La nube se pasó del plan gratis de Supabase: la app consulta mucho menos
+- El 27/11 por la tarde Supabase bloqueó el proyecto («exceed_egress_quota»: se gastó la transferencia de datos de salida del plan gratis). Todo respondía 402: base de datos, sesión, archivos y servidor de pagos. Los celulares siguieron funcionando, cada uno con sus datos, pero sin sincronizar.
+- Nuevo `diagnostico-consumo.yml` (solo lectura: rutas y conteos de los registros de Supabase). Con solo 2 celulares, la app hacía unas 25.500 consultas por hora: versión del negocio 72.000 al día (cada 1 s), conexión de pagos al instante 130.000 al día (se reconectaba cada 3 s sin fin), canales 66.000 al día (más 66.000 «permisos» OPTIONS).
+- Arreglo (medido con la prueba nueva `consumo1997`, un celular quieto 60 s): de 108 consultas por minuto a 29. Lo que agrega otro equipo sigue llegando en ~2 s.
+  - Versión del negocio: cada 30 s con el aviso al instante, cada 10 s sin él y cada 60 s en segundo plano. Al volver a la pantalla, al recuperar internet o al guardar se revisa enseguida.
+  - Conexión de pagos al instante: espera creciente (3 s, 6 s, 12 s… hasta 5 min) si se cae enseguida.
+  - Canales (QR, música, TV): 30 s si el aviso al instante ya funcionó (10 s si está abierto, 6 s sin él).
+  - Estado del plan y tipo de negocio: cada 1 min (5 min con el aviso al instante); antes cada 15 s.
+  - El negocio completo (~870 KB) se baja de nuevo cada 300 cambios, no cada 40.
+  - El vigilante de «sincronización trabada» sigue revisando cada segundo (no usa internet).
+- Pagos: se siguen revisando igual de rápido (6 a 20 s), y la app Android los avisa por su cuenta.
+- El dueño eligió quedarse en el plan gratis: el bloqueo se levanta solo al empezar el próximo ciclo de facturación de Supabase.
+- `nubetrabada`: ahora anota el aviso de «sincronización trabada» en el momento en que se reporta (antes se enviaba al servidor y desaparecía de pendientes antes de que la prueba mirara).
