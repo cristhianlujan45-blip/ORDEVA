@@ -331,3 +331,11 @@ de $1.400 a distinta hora) siguen sonando los dos.
 - Arreglo: si el nombre llega solo al salir de la casilla y parece una frase (más de 4 palabras) o un pedazo (menos de 3 letras), ahora pregunta «¿Poner este nombre a la cuenta?». Con «Guardar» o Enter se guarda directo, como siempre. Los nombres normales («Ana Pérez») tampoco preguntan.
 - Prueba nueva: `nombreraro1995` (falla con el código viejo y pasa con el nuevo).
 - No toqué los datos del dueño. Para quitar esos nombres: abrir la cuenta, tocar el lápiz (Renombrar), borrar el nombre y guardar.
+
+## 1.99.96 — Auditoría de casillas que se guardan solas
+- Revisé todas las casillas que guardan al salir de ellas (sin botón).
+- Dentro de la cuenta: el nombre de las personas y «¿Quién paga?» solo se guardan con botón o Enter, así que ahí no se cuela nada. «¿A nombre de quién?» ya quedó protegida en la 1.99.95.
+- Plano de mesas, caja y reservas: guardan con botón o preguntan. Bien.
+- **Error real en Ajustes → Facturación:** si la casilla «Siguiente factura» quedaba vacía o con letras al salir, la numeración volvía a 1 sin avisar y las facturas nuevas repetían números. Ahora queda igual (y avisa). Bajar la numeración pregunta primero; subirla se guarda directo.
+- **Número de Nequi:** cambiarlo o borrarlo se guardaba solo al salir de la casilla; es el número al que pagan los clientes. Ahora pregunta. Poner el primero se guarda directo.
+- Prueba nueva: `ajustesseguro1996` (con el código viejo la numeración se iba a 1).

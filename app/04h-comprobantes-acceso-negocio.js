@@ -1789,8 +1789,12 @@ function wireAccountUI(){
       data.nequiOn = nequiToggle.checked;
       saveData();
     };
-    nequiNumberInput.addEventListener('blur', () => {
-      data.nequiNumber = nequiNumberInput.value.replace(/\D/g, '').slice(0, 10);
+    // 1.99.96: el número al que te pagan es delicado: cambiarlo o borrarlo pregunta primero (antes se guardaba solo al salir).
+    nequiNumberInput.addEventListener('blur', async () => {
+      const antes = String(data.nequiNumber || ''), nuevo = nequiNumberInput.value.replace(/\D/g, '').slice(0, 10);
+      if(nuevo === antes){ nequiNumberInput.value = antes; return; }
+      if(antes && !(await showConfirm({ icon: '📱', title: nuevo ? '¿Cambiar el número de Nequi?' : '¿Quitar el número de Nequi?', message: nuevo ? 'Los clientes te pagarán al ' + nuevo + ' en vez del ' + antes + '.' : 'Los clientes ya no verán el número ' + antes + ' para pagarte por Nequi.', confirmText: nuevo ? 'Sí, cambiarlo' : 'Sí, quitarlo', cancelText: 'No' }))){ nequiNumberInput.value = data.nequiNumber || ''; return; }
+      data.nequiNumber = nuevo;
       nequiNumberInput.value = data.nequiNumber;
       saveData();
     });
@@ -1903,10 +1907,14 @@ function wireAccountUI(){
       invoicePrefixInput.value = data.invoicePrefix;
       saveData();
     });
-    invoiceNextNoInput.addEventListener('blur', () => {
-      const v = parseInt(invoiceNextNoInput.value, 10);
-      if(window.ventoFactura) window.ventoFactura.poner((isFinite(v) && v >= 1) ? v : 1); else data.invoiceNextNo = (isFinite(v) && v >= 1) ? v : 1;
-      invoiceNextNoInput.value = window.ventoFactura ? window.ventoFactura.equipo().n : data.invoiceNextNo;
+    // 1.99.96: vacío o con letras ya no vuelve la numeración a 1 (repetía números de factura); bajarla pregunta primero.
+    invoiceNextNoInput.addEventListener('blur', async () => {
+      const actual = () => (window.ventoFactura ? window.ventoFactura.equipo().n : data.invoiceNextNo) || 1;
+      const antes = actual(), txt = String(invoiceNextNoInput.value || '').trim(), v = /^\d{1,9}$/.test(txt) ? parseInt(txt, 10) : NaN;
+      if(!(v >= 1) || v === antes){ invoiceNextNoInput.value = antes; if(txt && !(v >= 1)) showToast('⚠️ El número de factura no cambió: escribe solo números (desde 1).'); return; }
+      if(v < antes && !(await showConfirm({ icon: '🧾', title: '¿Bajar la numeración de las facturas?', message: 'La siguiente factura iba a ser la N.º ' + antes + '. Si la pones en ' + v + ', las próximas facturas pueden repetir números que ya usaste.', confirmText: 'Sí, bajarla', cancelText: 'No, dejarla en ' + antes }))){ invoiceNextNoInput.value = actual(); return; }
+      if(window.ventoFactura) window.ventoFactura.poner(v); else data.invoiceNextNo = v;
+      invoiceNextNoInput.value = actual();
       saveData();
     });
     dianResolucionInput.addEventListener('blur', () => {
