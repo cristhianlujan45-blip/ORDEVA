@@ -35,15 +35,16 @@ jobs:
               --data-urlencode "sql=$1" | jq '.result // .'
           }
           echo "== Desde $DESDE hasta $HASTA"
-          echo "== Rutas que más datos mandaron (bytes de la respuesta)"
-          consulta "select regexp_replace(r.path, '[0-9a-f]{8}-[0-9a-f-]{27}|[A-Za-z0-9_-]{30,}', ':id') ruta, r.method metodo, count(*) veces,
-                     sum(safe_cast(h.content_length as int64)) bytes, max(safe_cast(h.content_length as int64)) mayor
-                    from edge_logs cross join unnest(metadata) m cross join unnest(m.request) r cross join unnest(m.response) rs cross join unnest(rs.headers) h
-                    group by ruta, metodo order by bytes desc limit 40"
-          echo "== Por hora (veces y bytes)"
-          consulta "select timestamp_trunc(timestamp, hour) hora, count(*) veces, sum(safe_cast(h.content_length as int64)) bytes
-                    from edge_logs cross join unnest(metadata) m cross join unnest(m.response) rs cross join unnest(rs.headers) h
-                    group by hora order by hora desc limit 30"
-          echo "== Respuestas por código (402 = bloqueado por el plan)"
-          consulta "select rs.status_code codigo, count(*) veces from edge_logs cross join unnest(metadata) m cross join unnest(m.response) rs
-                    group by codigo order by veces desc limit 15"
+          echo "== Rutas más pedidas (base de datos, archivos, sesión) y sus respuestas"
+          consulta "select replaceRegexpAll(log_attributes['request.path'], '[0-9a-f]{8}-[0-9a-f-]{27}|[A-Za-z0-9_-]{30,}', ':id') ruta, log_attributes['request.method'] metodo,
+                    count() veces, sum(toUInt64OrZero(log_attributes['response.headers.content_length'])) bytes
+                    from logs where source = 'edge_logs' group by ruta, metodo order by veces desc limit 40"
+          echo "== Funciones (pagos, IA…): veces y bytes"
+          consulta "select replaceRegexpAll(log_attributes['request.path'], '[0-9a-f]{8}-[0-9a-f-]{27}|[A-Za-z0-9_-]{30,}', ':id') ruta, count() veces,
+                    sum(toUInt64OrZero(log_attributes['response.headers.content_length'])) bytes
+                    from logs where source = 'function_edge_logs' group by ruta order by bytes desc limit 20"
+          echo "== Por hora y código de respuesta (402 = bloqueado por el plan)"
+          consulta "select toStartOfHour(timestamp) hora, log_attributes['response.status_code'] codigo, count() veces
+                    from logs where source = 'edge_logs' group by hora, codigo order by hora desc, veces desc limit 60"
+          echo "== Qué campos trae un registro (para buscar el tamaño)"
+          consulta "select mapKeys(log_attributes) campos from logs where source = 'edge_logs' limit 1"
