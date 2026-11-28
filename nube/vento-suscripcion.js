@@ -700,7 +700,7 @@
      • sin el canal y sin nada pendiente: cada 15 s. */
   function cadaCuanto(){
     var s = E.p ? estado() : null, espera = !!s && (s.revision || s.status === 'canceled');
-    return espera ? 2e3 : rt.vivo ? REFRESCO_MS : 15e3;
+    return espera ? 2e3 : rt.vivo ? 5 * REFRESCO_MS : REFRESCO_MS;   // 1.99.97: antes 15 s / 60 s (y cada revisión pregunta también el tipo de negocio): la nube se pasó del plan gratis
   }
   setInterval(function(){ if(E.neg && !document.hidden && !E.cargando && Date.now() - (E.intento || 0) >= (E.error === 'red' ? 15e3 : cadaCuanto()) - 250) refrescar(); }, 500);
   document.addEventListener('visibilitychange', function(){ if(!document.hidden && E.neg && Date.now() - E.ultimo > 5e3) refrescar(); });
