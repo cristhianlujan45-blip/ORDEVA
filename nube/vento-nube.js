@@ -24,7 +24,7 @@
   // mesa, que se sincronice todo muy rápido».
   // 1.69.1: «que no se demore ni un segundo». Sube a los 25 ms del toque (antes 300 ms; los toques seguidos igual se juntan
   // porque mientras sube, lo nuevo se sube al terminar). Si el canal en vivo no está conectado, revisa cada 1 s (antes 3 s).
-  var POLL_MS = 3000, SUBIR_MS = 25, POLL_SIN_CANAL_MS = 1000, canalVivo = false, POLL_CANAL_S = 20, POLL_SIN_CANAL_S = 5, POLL_OCULTA_S = 60;
+  var POLL_MS = 3000, SUBIR_MS = 25, POLL_SIN_CANAL_MS = 1000, canalVivo = false, POLL_CANAL_S = 30, POLL_SIN_CANAL_S = 10, POLL_OCULTA_S = 60;
   // 1.65.10: ningún paso de la sincronización puede quedarse esperando para siempre. Si una llamada al servidor no
   // contestaba (cambio de wifi a datos, celular dormido) o la copia local (IndexedDB) no respondía (Android con poca
   // memoria), «subiendo» quedaba prendido y ese equipo dejaba de subir y de revisar la nube hasta cerrar la app: lo de
@@ -200,7 +200,7 @@
   var noExiste = function(e){ var m = String((e && (e.message || e.code)) || ''); return /guardar_cambios|PGRST202|does not exist|no existe|404/i.test(m) && !/conflicto/.test(m); };
   // Bajar solo lo que cambió desde la base. Si falta algo, null (y se baja todo como siempre).
   function leerCambios(){
-    if(partesNo || !baseMem || baseMemDe !== negId() || baseVer < 1 || parchesSeguidos >= 40) return Promise.resolve(null);
+    if(partesNo || !baseMem || baseMemDe !== negId() || baseVer < 1 || parchesSeguidos >= 300) return Promise.resolve(null);   // 1.99.97: antes cada 40 cambios se bajaba TODO el negocio (~870 KB)
     var desde = baseVer, id = negId();
     return conTiempo(cliente().then(function(c){
       return Promise.all([
@@ -655,9 +655,9 @@
     var vuelta = 0;
     // 1.99.97: antes se preguntaba la versión cada 1 s (cada 3 s con el aviso al instante): unas 72.000 consultas al día
     // con 2 celulares, y la nube se pasó del plan. El aviso al instante (canal) ya trae cada versión nueva; revisar es el
-    // respaldo: cada 20 s con el canal, cada 5 s sin él, cada 60 s con la app en segundo plano. Al volver a la pantalla,
+    // respaldo: cada 30 s con el canal, cada 10 s sin él, cada 60 s con la app en segundo plano. Al volver a la pantalla,
     // al recuperar internet o al guardar se revisa enseguida (como antes).
-    tPoll = setInterval(function(){ vuelta++; var cada = document.hidden ? POLL_OCULTA_S : canalVivo ? POLL_CANAL_S : POLL_SIN_CANAL_S; if(vuelta % cada) return; revisarNube(); archivosPendientes(); if(!canalDe) abrirCanal(); }, POLL_SIN_CANAL_MS);
+    tPoll = setInterval(function(){ vuelta++; destrabar(); var cada = document.hidden ? POLL_OCULTA_S : canalVivo ? POLL_CANAL_S : POLL_SIN_CANAL_S; if(vuelta % cada) return; revisarNube(); archivosPendientes(); if(!canalDe) abrirCanal(); }, POLL_SIN_CANAL_MS);
     if(!oyendo){             // una sola vez (antes se sumaban escuchas en cada arranque)
       oyendo = true;
       document.addEventListener('visibilitychange', function(){ if(!document.hidden) revisarNube(); });

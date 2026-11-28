@@ -515,10 +515,10 @@
             // aparte (y la app Android los avisa sola).
             est.avisoVivoFallas = (est.avisoVivoDesde && Date.now() - est.avisoVivoDesde > 60000) ? 0 : (est.avisoVivoFallas || 0) + 1;
             est.avisoVivoDesde = 0;
-            setTimeout(conectarAvisoVivo, avisoVivoEspera());
+            var w = avisoVivoEspera(); est.avisoVivoProximo = Date.now() + w; setTimeout(conectarAvisoVivo, w);
           });
       });
-    }).catch(function(){ if(est.avisoVivo === 'conectando') est.avisoVivo = null; est.avisoVivoFallas = (est.avisoVivoFallas || 0) + 1; setTimeout(conectarAvisoVivo, Math.max(15000, avisoVivoEspera())); });
+    }).catch(function(){ if(est.avisoVivo === 'conectando') est.avisoVivo = null; est.avisoVivoFallas = (est.avisoVivoFallas || 0) + 1; var w = Math.max(15000, avisoVivoEspera()); est.avisoVivoProximo = Date.now() + w; setTimeout(conectarAvisoVivo, w); });
   }
   function avisoVivoEspera(){ var f = Math.max(0, (est.avisoVivoFallas || 0) - 1); return Math.min(300000, 3000 * Math.pow(2, Math.min(f, 7))); }
   window.ventoPagosAvisoVivoEspera = avisoVivoEspera;   // para las pruebas
@@ -564,7 +564,7 @@
     // paga, el servidor solo se los da al preguntar): para él se pregunta cada 6 s siempre.
     if(Date.now() - est.ultimoSync > (est.vivo && esJefePagos() ? 20000 : 6000)) sincronizar();
     if(!est.canal && Date.now() - (est.intentoCanal || 0) > 30000){ est.intentoCanal = Date.now(); conectarTiempoReal(); }
-    if(!est.avisoVivo && Date.now() - (est.intentoAviso || 0) > 10000){ est.intentoAviso = Date.now(); conectarAvisoVivo(); }
+    if(!est.avisoVivo && Date.now() - (est.intentoAviso || 0) > 10000 && Date.now() >= (est.avisoVivoProximo || 0)){ est.intentoAviso = Date.now(); conectarAvisoVivo(); }   // 1.99.97: respeta la espera creciente
   }
   // La app Android despierta la página cada 5 s (window.ventoLatido): con ORDEVA cerrada Android frena los relojes de la
   // página hasta 1 vez por minuto, y los pagos de los otros equipos llegarían tarde.
