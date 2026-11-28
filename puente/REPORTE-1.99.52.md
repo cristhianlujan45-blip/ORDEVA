@@ -359,3 +359,8 @@ de $1.400 a distinta hora) siguen sonando los dos.
 - Pagos: se siguen revisando igual de rápido (6 a 20 s), y la app Android los avisa por su cuenta.
 - El dueño eligió quedarse en el plan gratis: el bloqueo se levanta solo al empezar el próximo ciclo de facturación de Supabase.
 - `nubetrabada`: ahora anota el aviso de «sincronización trabada» en el momento en que se reporta (antes se enviaba al servidor y desaparecía de pendientes antes de que la prueba mirara).
+
+## 1.99.98 — Al volver a abrir la app ya no se baja todo el negocio
+- Cada vez que la app se abría de nuevo (Android la cierra por memoria; el Xiaomi lo hizo unas 60 veces en un mes) o se actualizaba, bajaba TODO el negocio de la nube (~870 KB en el del dueño). La copia que el celular guarda de lo último sincronizado no tenía su número de versión, así que no se podía pedir solo lo nuevo.
+- Ahora esa copia se guarda también con su versión. Al abrir, se bajan solo los cambios desde esa versión (hasta 300 de una vez; antes 80). Si falta alguno, se baja todo como antes.
+- Prueba `consumo1997` punto 5: con el código viejo, al volver a abrir hubo 1 bajada completa; ahora 0, y lo que el otro celular hizo mientras tanto sí aparece.
