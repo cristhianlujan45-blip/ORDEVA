@@ -632,7 +632,11 @@ async function aviso(req: Request, env: Env, tokenRuta: string | null) {
   // La app ORDEVA manda el ID de cada aviso: dos pagos iguales (mismo valor, misma persona, en el mismo par de minutos) son
   // DOS pagos y el mismo aviso reenviado otra vez es uno. Sin ID (MacroDroid): dos minutos, la misma notificación repetida
   // no cuenta dos veces.
-  const ventana = idAviso ? "id:" + idAviso : String(Math.floor(Date.now() / 120000));
+  // 1.99.97: si el texto trae la fecha Y la hora del banco («…el 27/11/2026 a las 2:03 p.m.»), el mismo texto es el MISMO
+  // pago aunque llegue con otro ID: el celular lo vuelve a leer (de la lista de respaldo, o Nequi lo re-publica) con otra
+  // hora de Android. En los datos del dueño: 27 pagos contados (y anunciados) dos veces en 3 días, de 1 s a 76 min después.
+  const conHoraDelBanco = /\b\d{1,2}\/\d{1,2}\/\d{2,4}\b[^|]{0,20}?\b\d{1,2}:\d{2}\b/.test(txt);
+  const ventana = conHoraDelBanco ? "banco" : idAviso ? "id:" + idAviso : String(Math.floor(Date.now() / 120000));
   const huella = "aviso:" + await sha256(d.negocio_id + ":" + txt.replace(/\s+/g, " ").trim().toLowerCase() + ":" + ventana);
   const nuevo = await db.rpc<boolean>("srv_evento", { p_proveedor: "dispositivo", p_huella: huella, p_negocio: d.negocio_id, p_tipo: "notificacion", p_id_externo: null, p_referencia: null, p_firma_valida: true, p_resultado: a ? "recibido" : "ignorado", p_cuerpo: { texto: txt, dispositivo: d.id, ...tiemposDe(pista) }, p_ip: req.headers.get("x-forwarded-for") || "", p_error: null });
   if (!nuevo) return json(200, { ok: true, duplicado: true });
