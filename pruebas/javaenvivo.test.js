@@ -40,6 +40,7 @@ srv.on('upgrade', (req, sock) => {
       if(op === 0xA){ cx.pongs++; continue; }
       if(op !== 1) continue;
       const j = JSON.parse(p.toString()); cx.msgs.push(j); recibidos.push(j);
+      if(j.topic === 'phoenix' && j.event === 'heartbeat' && !global.__callarLatidos) sock.write(marco(1, JSON.stringify({ topic: 'phoenix', event: 'phx_reply', payload: { status: 'ok', response: {} }, ref: j.ref })));   // como Phoenix
       if(j.event === 'phx_join') sock.write(marco(1, JSON.stringify({ topic: j.topic, event: 'phx_reply', payload: { status: 'ok', response: {} }, ref: j.ref })));
     }
   });
@@ -49,7 +50,8 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const port = srv.address().port;
-  const java = spawn('java', ['-cp', tmp, 'co.vento.app.EnVivoPrueba', String(port), TOPIC, '9000']);
+  const java = spawn('java', ['-cp', tmp, 'co.vento.app.EnVivoPrueba', String(port), TOPIC, '14000']);
+  const sanas = []; java.stdout.on('data', d => String(d).split('\n').forEach(l => { const m = /^SANA (true|false)/.exec(l); if(m) sanas.push({ t: Date.now(), v: m[1] === 'true' }); }));
   const avisos = [], pruebas = []; java.stdout.on('data', d => String(d).split('\n').forEach(l => { const m = /^AVISO (\d+)/.exec(l); if(m) avisos.push({ t: Date.now() }); const p = /^PRUEBA (\S+)/.exec(l); if(p) pruebas.push(p[1]); }));
   const hasta = async (f, ms) => { const t = Date.now(); while(Date.now() - t < ms){ if(f()) return true; await espera(20); } return false; };
   try{
@@ -88,6 +90,13 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
     const t5 = Date.now();
     conexiones[1].sock.write(marco(1, JSON.stringify({ topic: 'realtime:' + TOPIC, event: 'broadcast', payload: { event: 'p' }, ref: null })));
     chk('5. … y los pagos siguen llegando al instante', await hasta(() => avisos.length === 5, 1000) && avisos[4].t - t5 < 300, avisos.length);
+    // ===== 6. 1.99.99: «sana» = unida y el servidor contestó hace poco (con ella, la pregunta de respaldo es cada 15 s) =====
+    const ultimaSana = () => sanas.length ? sanas[sanas.length - 1].v : null;
+    chk('6. Unida y el servidor contesta los latidos → sana (el respaldo puede ir cada 15 s)', await hasta(() => ultimaSana() === true, 2000), sanas.slice(-3));
+    global.__callarLatidos = true;
+    chk('6. La conexión queda colgada (el servidor deja de contestar) → deja de estar sana enseguida (en la app, al minuto) y el respaldo vuelve a cada 2,5 s', await hasta(() => ultimaSana() === false, 4000), sanas.slice(-3));
+    global.__callarLatidos = false;
+    chk('6. Vuelve a contestar → sana otra vez', await hasta(() => ultimaSana() === true, 3000), sanas.slice(-3));
   }catch(e){ mal++; console.log('❌ La prueba se cayó: ' + (e && e.stack || e)); }
   java.kill(); srv.close(); conexiones.forEach(c => c.sock.destroy());
   console.log('RESULTADO', ok, 'bien', mal, 'mal'); process.exit(mal ? 1 : 0);
