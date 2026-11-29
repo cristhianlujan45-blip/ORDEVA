@@ -40,6 +40,11 @@ final class EnVivo {
     }
     String topic() { return topic; }
     boolean unido() { return unido; }
+    /** 1.99.99: unida Y el servidor ha contestado hace poco (responde al latido cada 25 s). Si la conexión quedó colgada
+     *  sin cerrarse, deja de estar «sana» al minuto y la pregunta de respaldo vuelve a cada 2,5 s. */
+    private volatile long ultimoRecibido = 0;
+    static volatile long sanaMs = 60_000;
+    boolean sana() { return unido && System.currentTimeMillis() - ultimoRecibido < sanaMs; }
 
     void iniciar() {
         hilo = new Thread(this::bucle, "ordeva-envivo");
@@ -139,6 +144,7 @@ final class EnVivo {
     }
 
     private void recibido(String txt) {
+        ultimoRecibido = System.currentTimeMillis();
         if (txt.contains("\"event\":\"phx_reply\"") && txt.contains("realtime:" + topic) && txt.contains("\"status\":\"ok\"")) {
             boolean primera = !unido;
             unido = true;

@@ -367,6 +367,7 @@ de $1.400 a distinta hora) siguen sonando los dos.
 
 ## App Android — la pregunta de pagos de respaldo cada 15 s cuando el aviso al instante está unido
 - El servicio de fondo preguntaba por los pagos nuevos cada 2,5 s siempre (~34.000 veces al día por celular; 47.000 en total en el día que se midió), aunque el servidor ya avisa cada pago al instante por la conexión en vivo (EnVivo).
-- Ahora, con la conexión en vivo unida, pregunta cada 15 s (solo respaldo); sin ella, cada 2,5 s como antes. Al reconectarse pregunta una vez enseguida (ya lo hacía).
+- Ahora, con la conexión en vivo unida Y sana, pregunta cada 15 s (solo respaldo); sin ella, cada 2,5 s como antes. «Sana» = el servidor contestó hace menos de 1 min (contesta el latido cada 25 s): si la conexión queda colgada sin cerrarse, al minuto vuelve a cada 2,5 s.
+- El dueño pidió que los pagos sigan llegando al instante: el pago llega por la conexión en vivo (en la prueba, 1 ms después del aviso del servidor); el celular que recibe el SMS lo anuncia él mismo como siempre. Prueba `javaenvivo` punto 6. Al reconectarse pregunta una vez enseguida (ya lo hacía).
 - No toqué los tiempos de latido, revisarEscucha ni el barrido de VentoServicio.
 - Pruebas Java: 393 bien.
