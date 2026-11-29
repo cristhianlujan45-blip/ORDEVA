@@ -364,3 +364,9 @@ de $1.400 a distinta hora) siguen sonando los dos.
 - Cada vez que la app se abría de nuevo (Android la cierra por memoria; el Xiaomi lo hizo unas 60 veces en un mes) o se actualizaba, bajaba TODO el negocio de la nube (~870 KB en el del dueño). La copia que el celular guarda de lo último sincronizado no tenía su número de versión, así que no se podía pedir solo lo nuevo.
 - Ahora esa copia se guarda también con su versión. Al abrir, se bajan solo los cambios desde esa versión (hasta 300 de una vez; antes 80). Si falta alguno, se baja todo como antes.
 - Prueba `consumo1997` punto 5: con el código viejo, al volver a abrir hubo 1 bajada completa; ahora 0, y lo que el otro celular hizo mientras tanto sí aparece.
+
+## App Android — la pregunta de pagos de respaldo cada 15 s cuando el aviso al instante está unido
+- El servicio de fondo preguntaba por los pagos nuevos cada 2,5 s siempre (~34.000 veces al día por celular; 47.000 en total en el día que se midió), aunque el servidor ya avisa cada pago al instante por la conexión en vivo (EnVivo).
+- Ahora, con la conexión en vivo unida, pregunta cada 15 s (solo respaldo); sin ella, cada 2,5 s como antes. Al reconectarse pregunta una vez enseguida (ya lo hacía).
+- No toqué los tiempos de latido, revisarEscucha ni el barrido de VentoServicio.
+- Pruebas Java: 393 bien.

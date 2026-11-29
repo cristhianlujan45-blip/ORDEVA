@@ -27,6 +27,8 @@ final class Cruce {
     static final String PREF_CFG = "cruceCfg", PREF_DESDE = "cruceDesde", PREF_VISTOS = "cruceVistos", PREF_ESTADO = "cruceEstado";
     /** Cada cuánto pregunta el servicio de fondo (VentoServicio). */
     static final long CADA_MS = 2500;
+    /** 1.99.99: con la conexión en vivo (EnVivo) unida, la pregunta es solo el respaldo. */
+    static final long CADA_CON_VIVO_MS = 15000;
     private static volatile boolean ocupado, otraVez;
     /** 1.65.3: canal en vivo del negocio («vp-…», lo da el servidor): VentoServicio deja abierta la conexión (EnVivo). */
     static volatile String vivo;
