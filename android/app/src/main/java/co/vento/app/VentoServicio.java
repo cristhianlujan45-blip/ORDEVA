@@ -59,7 +59,11 @@ public class VentoServicio extends Service {
             if (!activo) return;
             try { Cruce.revisar(VentoServicio.this); } catch (Throwable ignorado) { }
             try { vigilarEnVivo(); } catch (Throwable ignorado) { }
-            VentoApp.ui.postDelayed(this, Cruce.CADA_MS);
+            // 1.99.99: con la conexión en vivo unida, el servidor avisa cada pago al instante y esta pregunta es solo el
+            // respaldo: cada 15 s. Sin ella, cada 2,5 s como antes. Antes eran ~34.000 preguntas al día por celular y la
+            // nube (plan gratis de Supabase) se pasó del límite de datos.
+            EnVivo ev = enVivo;
+            VentoApp.ui.postDelayed(this, ev != null && ev.unido() ? Cruce.CADA_CON_VIVO_MS : Cruce.CADA_MS);
         }
     };
 
