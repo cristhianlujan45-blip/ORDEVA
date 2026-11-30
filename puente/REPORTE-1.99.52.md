@@ -371,3 +371,8 @@ de $1.400 a distinta hora) siguen sonando los dos.
 - El dueño pidió que los pagos sigan llegando al instante: el pago llega por la conexión en vivo (en la prueba, 1 ms después del aviso del servidor); el celular que recibe el SMS lo anuncia él mismo como siempre. Prueba `javaenvivo` punto 6. Al reconectarse pregunta una vez enseguida (ya lo hacía).
 - No toqué los tiempos de latido, revisarEscucha ni el barrido de VentoServicio.
 - Pruebas Java: 393 bien.
+
+## 1.99.99 — Pagos: ninguno se demora ni queda repetido con la nube más tranquila
+- La batería de la noche (11-29) encontró un error que causó la 1.99.98: como ahora la nube se revisa menos seguido, las cosas llegan en otro orden. El celular que leyó un pago lo tenía enlazado al del servidor y después llegaba por la nube la copia «srv-…» que registró otro equipo: el mismo pago quedaba DOS veces en su lista (no sonaba dos veces). Ahora, si dos entradas tienen el mismo número del servidor, queda una sola: la de este celular, con lo aplicado de la copia si lo tenía. `pagosequipos` pasa (51 bien) y entra a la revisión de cada publicación.
+- El dueño pidió que los pagos se sigan viendo al instante. En la página, si el aviso de pagos al instante está caído (y espera para reconectarse), se revisan los pagos cada 6 s (antes podían ser 20 s).
+- La app Android nueva es la 1.0.96 (respaldo de pagos cada 15 s solo con la conexión en vivo sana).
