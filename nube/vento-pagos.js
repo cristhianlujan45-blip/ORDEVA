@@ -550,7 +550,23 @@
   // Mientras haya cobros esperando, le pide al servidor que consulte a Wompi/Nequi (además del webhook).
   function hayPendientes(){ return Object.keys(cache).some(function(k){ var p = cache[k]; return p.estado === 'pendiente' && Date.now() - Date.parse(p.creado_en || 0) < 45 * 60e3; }); }
   var ultimoLatido = 0;
+  // 1.99.99: el mismo pago dos veces en la lista. Este celular lo leyó (su registro quedó enlazado con el del servidor:
+  // srv = X) y después llegó por la sincronización la copia «srv-X» que registró otro equipo: son el MISMO pago (mismo
+  // número del servidor). Queda uno solo: el que no es copia (el de este celular), con lo aplicado de la copia si lo tenía.
+  // Antes solo se unían cuando el pago llegaba del servidor; si la copia llegaba después por la nube, quedaban los dos.
+  function unirRepetidos(){
+    if(typeof data === 'undefined' || !data || !data.pagos || !Array.isArray(data.pagos.lista)) return false;
+    var L = data.pagos.lista, propio = {}, quitar = [];
+    L.forEach(function(y){ if(y && y.srv && String(y.id) !== 'srv-' + y.srv) propio[y.srv] = y; });
+    L.forEach(function(y){ if(y && y.srv && String(y.id) === 'srv-' + y.srv && propio[y.srv]){ var x = propio[y.srv]; if(y.aplicado && !x.aplicado) x.aplicado = y.aplicado; if(y.mesa != null && x.mesa == null) x.mesa = y.mesa; quitar.push(y); } });
+    if(!quitar.length) return false;
+    data.pagos.lista = L.filter(function(y){ return quitar.indexOf(y) < 0; });
+    try{ saveData(); }catch(e){}
+    return true;
+  }
+  window.ventoPagosUnirRepetidos = unirRepetidos;
   function vigilar(){
+    try{ unirRepetidos(); }catch(e){}
     var n = negocio(); if(!n){ cruceAndroid(); return; }
     cruceAndroid();
     // «Visto hace…» en «📱 Celulares autorizados»: así el chequeo sabe qué equipos están escuchando.
