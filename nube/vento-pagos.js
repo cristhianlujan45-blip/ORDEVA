@@ -562,7 +562,9 @@
     // colgado sin avisar. «Que llegue en todo, siempre, y más rápido».
     // 1.55.0: quien no es dueño ni administrador ya no recibe en tiempo real los pagos de otros (sin los datos de quien
     // paga, el servidor solo se los da al preguntar): para él se pregunta cada 6 s siempre.
-    if(Date.now() - est.ultimoSync > (est.vivo && esJefePagos() ? 20000 : 6000)) sincronizar();
+    // 1.99.99: cada 20 s solo si están conectados LOS DOS avisos al instante (el de la tabla de pagos y el de pagos al instante);
+    // si el de pagos al instante se cayó (y espera para reconectarse), cada 6 s: el pago no se demora.
+    if(Date.now() - est.ultimoSync > (est.vivo && est.avisoVivoOk && esJefePagos() ? 20000 : 6000)) sincronizar();
     if(!est.canal && Date.now() - (est.intentoCanal || 0) > 30000){ est.intentoCanal = Date.now(); conectarTiempoReal(); }
     if(!est.avisoVivo && Date.now() - (est.intentoAviso || 0) > 10000 && Date.now() >= (est.avisoVivoProximo || 0)){ est.intentoAviso = Date.now(); conectarAvisoVivo(); }   // 1.99.97: respeta la espera creciente
   }
