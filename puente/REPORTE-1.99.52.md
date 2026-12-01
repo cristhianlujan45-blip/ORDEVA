@@ -389,3 +389,8 @@ de $1.400 a distinta hora) siguen sonando los dos.
 - **Entrar sin nube**: la app ya dejaba entrar sin nube con la contraseña guardada en el celular. Si la nube falla y la cuenta está en ese celular, el aviso ahora explica que se entre con la contraseña de ese celular (o PIN/huella).
 - **Seguridad (asesor de Supabase)**: 0 errores. De las 38 funciones que se podían llamar sin sesión, las que reciben un negocio ya respondían «sin_permiso» por dentro; ahora además quedan cerradas a quien no ha entrado (migración 20261209000000; prueba del servidor `funcionesanon`, que falla sin la migración). Las públicas a propósito siguen igual.
 - Proyecto nuevo: la «Data API» venía sin exponer `public` (PGRST002); se igualó a la del viejo (`mudanza-ajustes.yml`).
+
+## 2.0.2 — Diseño: el nombre de la cuenta en su tarjeta (skill de diseño frontend)
+- Caso real (foto del Xiaomi): «P UNA BUSCAMOS UN ABOGADO QUE SE MUEVE L» ocupaba 5 renglones en mayúsculas y estiraba la fila. Ahora: como mucho 2 renglones con «…» (el nombre completo al dejar el dedo); los nombres puestos a mano conservan sus mayúsculas y minúsculas («Don Pedro», no «DON PEDRO»). Tarjeta: 208 → 163 px.
+- Seguridad encontrada de paso: el nombre de la cuenta entraba a la tarjeta SIN protegerse (un nombre con «<b>…» se volvía parte de la página). Ahora se protege.
+- Prueba `nombrecuenta202` (falla sin el arreglo: 5 renglones y el código adentro).
