@@ -99,6 +99,7 @@
       [/sin_permiso/, 'Tu rol no permite hacer eso.'], [/sin_sesion/, 'Primero entra con tu cuenta.'],
       [/codigo_invalido/, 'Ese código no existe. Revísalo.'], [/codigo_usado/, 'Ese código ya se usó. Pide uno nuevo.'],
       [/codigo_vencido/, 'Ese código venció (duran 7 días). Pide uno nuevo.'], [/dueno_no_sale/, 'El dueño no puede salirse de su propio negocio.'],
+      [/exceed_\w+_quota|restricted due to|upgrade their plan|spend caps?/i, 'La nube de ORDEVA está en pausa por unas horas (se pasó del uso gratis del mes). Tus datos están guardados: sigue vendiendo en este equipo y se pone al día sola cuando vuelva.'],
       [/no_a_si_mismo/, 'No puedes cambiar tu propio rol.'], [/failed to fetch|networkerror|load failed/i, 'Sin conexión con la nube. Revisa el internet.']
     ];
     for(var i = 0; i < mapa.length; i++) if(mapa[i][0].test(m)) return mapa[i][1];
