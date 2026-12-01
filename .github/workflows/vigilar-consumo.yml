@@ -1,0 +1,40 @@
+# ORDEVA · 📶 Vigía diario del consumo de la nube (plan gratis de Supabase: 5 GB de salida al mes).
+# Estima el consumo del mes con lo medido en las últimas 24 h. Si va por encima del 60 % abre (o comenta) un aviso en
+# GitHub, que le llega al dueño por correo, ANTES de que Supabase bloquee la nube como el 27/11. Solo lee la nube.
+name: Vigía del consumo de la nube
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 11 * * *"   # todos los días, 6:23 a. m. de Colombia
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  vigilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Medir y estimar
+        id: m
+        env:
+          REF: ${{ secrets.NUEVO_SUPABASE_REF || secrets.SUPABASE_PROJECT_REF }}
+          TOKEN: ${{ secrets.NUEVO_SUPABASE_TOKEN || secrets.SUPABASE_ACCESS_TOKEN }}
+        run: python3 puente/vigilar-consumo.py
+      - name: Avisar al dueño (si va alto)
+        if: ${{ steps.m.outputs.nivel != 'bien' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NIVEL: ${{ steps.m.outputs.nivel }}
+          PCT: ${{ steps.m.outputs.pct }}
+          TEXTO: ${{ steps.m.outputs.texto }}
+          REPO: ${{ github.repository }}
+        run: |
+          TITULO="📶 Nube de ORDEVA: consumo alto del plan gratis"
+          CUERPO=$(printf '**%s**: el consumo estimado del mes va en **%s %%** de los 5 GB gratis de Supabase.\n\n%s\n\nSi llega al 100 %%, Supabase bloquea la nube (como el 27/11). Revisa con Claude qué está consumiendo.' "$NIVEL" "$PCT" "$TEXTO")
+          N=$(gh api "repos/$REPO/issues?state=open&per_page=50" --jq "[.[] | select(.title == \"$TITULO\")][0].number // empty")
+          if [ -n "$N" ]; then gh api "repos/$REPO/issues/$N/comments" -f body="$CUERPO" >/dev/null; echo "Comentado en el aviso #$N"
+          else gh api "repos/$REPO/issues" -f title="$TITULO" -f body="$CUERPO" >/dev/null; echo "Aviso nuevo abierto"; fi
