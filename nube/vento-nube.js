@@ -42,7 +42,11 @@
   // 1.99.15: la conexión que viene con la app (nube/config.js) se usa SIEMPRE que lo guardado en este equipo no sirva
   // (vacío, a medias o de una versión vieja). Antes, un equipo con algo vacío guardado se quedaba «sin nube» y pedía los
   // datos de Supabase: el negocio quedaba solo en ese equipo. Para apagar la nube a propósito (modo demo, pruebas): { off: true }.
-  function cfgValida(c){ return !!c && /^https:\/\/[\w.-]+$/.test(String(c.url || '').trim().replace(/\/+$/, '')) && String(c.key || '').trim().length > 20; }
+  // 2.0.0: el proyecto viejo de Supabase quedó bloqueado por el plan gratis y la nube se mudó a uno nuevo. Si un equipo
+  // guardó a mano la dirección vieja, se ignora (y se borra) para que use la nueva de nube/config.js.
+  var NUBES_RETIRADAS = /tdxcrvuuefpthvrkokuh\.supabase\.co/i;
+  function cfgValida(c){ return !!c && /^https:\/\/[\w.-]+$/.test(String(c.url || '').trim().replace(/\/+$/, '')) && String(c.key || '').trim().length > 20 && !NUBES_RETIRADAS.test(String(c.url || '')); }
+  try{ var c0 = JSON.parse(localStorage.getItem('vento_nube_cfg') || 'null'); if(c0 && NUBES_RETIRADAS.test(String(c0.url || ''))) localStorage.removeItem('vento_nube_cfg'); }catch(e){}
   function cfg(){
     var c = lsGet(K_CFG, null);
     if(c && c.off) return { url: '', key: '' };
