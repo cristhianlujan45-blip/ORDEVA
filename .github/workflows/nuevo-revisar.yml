@@ -25,3 +25,9 @@ jobs:
           echo "== Errores de Postgres (2 h)"
           curl -sS -G "$A/analytics/endpoints/logs" -H "Authorization: Bearer $TOKEN" --data-urlencode "iso_timestamp_start=$D" --data-urlencode "iso_timestamp_end=$H" \
             --data-urlencode "sql=select timestamp, event_message from logs where source = 'postgres_logs' and (event_message ilike '%error%' or event_message ilike '%fatal%') order by timestamp desc limit 15" | jq -r '.result[]? | "\(.timestamp) \(.event_message)"' | cut -c1-400
+          echo "== Asesor de SEGURIDAD de Supabase (resumen por tipo)"
+          curl -sS "$A/advisors/security" -H "Authorization: Bearer $TOKEN" | jq -r '[.lints[]? | {n: .name, l: .level}] | group_by(.n) | map("\(.[0].l)\t\(length)\t\(.[0].n)") | .[]'
+          echo "== Asesor de RENDIMIENTO de Supabase (resumen por tipo)"
+          curl -sS "$A/advisors/performance" -H "Authorization: Bearer $TOKEN" | jq -r '[.lints[]? | {n: .name, l: .level}] | group_by(.n) | map("\(.[0].l)\t\(length)\t\(.[0].n)") | .[]'
+          echo "== Detalle de lo de nivel ERROR"
+          for t in security performance; do curl -sS "$A/advisors/$t" -H "Authorization: Bearer $TOKEN" | jq -r '.lints[]? | select(.level=="ERROR") | "\(.name): \(.detail)"' | cut -c1-260 | head -20; done
