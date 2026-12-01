@@ -394,3 +394,6 @@ de $1.400 a distinta hora) siguen sonando los dos.
 - Caso real (foto del Xiaomi): «P UNA BUSCAMOS UN ABOGADO QUE SE MUEVE L» ocupaba 5 renglones en mayúsculas y estiraba la fila. Ahora: como mucho 2 renglones con «…» (el nombre completo al dejar el dedo); los nombres puestos a mano conservan sus mayúsculas y minúsculas («Don Pedro», no «DON PEDRO»). Tarjeta: 208 → 163 px.
 - Seguridad encontrada de paso: el nombre de la cuenta entraba a la tarjeta SIN protegerse (un nombre con «<b>…» se volvía parte de la página). Ahora se protege.
 - Prueba `nombrecuenta202` (falla sin el arreglo: 5 renglones y el código adentro).
+
+## 2.0.3 — La fecha del borde de la gráfica de Inicio ya no se sale (pasaba el día 1 de cada mes)
+- El CI de la 2.0.2 falló en `graficas1929` el 1 de diciembre: en «este mes» con un solo día, Inicio muestra los últimos 7 días con fechas largas («mar 1»), y la del borde derecho, centrada en el borde, quedaba medio afuera. No era por el cambio de la 2.0.2 (el código viejo también falla ese día). Ahora la fecha del borde se alinea hacia adentro si no cabe.
