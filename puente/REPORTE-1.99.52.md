@@ -383,3 +383,9 @@ de $1.400 a distinta hora) siguen sonando los dos.
 - Todos los flujos de la nube usan ahora los secretos NUEVO_* (si no están, los viejos). `servidor-vento.yml` instaló en el nuevo el servidor de pagos (con el arreglo de pagos repetidos), la IA, suscripciones, calendario y la configuración de entrada, y cambió `nube/config.js` a la dirección nueva (los celulares la toman solos: config.js no lleva versión a propósito, siempre se baja fresco).
 - Si un celular tenía guardada a mano la dirección vieja, la olvida y usa la nueva. El aviso de nube bloqueada sale en español. Prueba `nubenueva200`.
 - Cada celular debe volver a entrar UNA vez con su correo y contraseña (la sesión del proyecto viejo no sirve en el nuevo); lo que vendió sin nube estos días se sube solo.
+
+## 2.0.1 — Mejoras después de la mudanza (vigía, entrada sin nube, seguridad)
+- **Vigía diario del consumo** (`vigilar-consumo.yml`, 6:23 a. m.): Supabase no da por API los bytes de salida, así que se estima el mes con las consultas y las bajadas completas del negocio de las últimas 24 h. Si va por encima del 60 % abre un aviso en GitHub (le llega al dueño por correo). Primera medición después de la mudanza: ~14 MB/día → 0,42 GB/mes (8 % de 5 GB).
+- **Entrar sin nube**: la app ya dejaba entrar sin nube con la contraseña guardada en el celular. Si la nube falla y la cuenta está en ese celular, el aviso ahora explica que se entre con la contraseña de ese celular (o PIN/huella).
+- **Seguridad (asesor de Supabase)**: 0 errores. De las 38 funciones que se podían llamar sin sesión, las que reciben un negocio ya respondían «sin_permiso» por dentro; ahora además quedan cerradas a quien no ha entrado (migración 20261209000000; prueba del servidor `funcionesanon`, que falla sin la migración). Las públicas a propósito siguen igual.
+- Proyecto nuevo: la «Data API» venía sin exponer `public` (PGRST002); se igualó a la del viejo (`mudanza-ajustes.yml`).
