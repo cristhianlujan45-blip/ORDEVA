@@ -1,0 +1,86 @@
+# ORDEVA · 🚚 Mudanza de la nube a un proyecto NUEVO de Supabase (se corre a mano).
+# El proyecto viejo quedó bloqueado por pasarse del plan gratis (exceed_egress_quota). Este flujo:
+#   1. Instala las tablas, funciones y seguridad en el proyecto NUEVO (las mismas migraciones de siempre).
+#   2. Copia los DATOS del proyecto viejo al nuevo: usuarios (con su misma contraseña), negocios, ventas, productos,
+#      libreta, pagos, equipos… con los mismos números internos. En el viejo SOLO LEE: no cambia ni borra nada.
+#   3. Muestra cuántas filas hay en cada lado para comprobar que no falta nada.
+# No cambia la dirección de los celulares (eso lo hace servidor-vento.yml cuando ya apunte al nuevo).
+# Secretos: SUPABASE_PROJECT_REF / SUPABASE_DB_PASSWORD / SUPABASE_ACCESS_TOKEN (viejo) y NUEVO_SUPABASE_REF /
+# NUEVO_SUPABASE_DB_PASSWORD / NUEVO_SUPABASE_TOKEN (nuevo).
+name: Mudanza de la nube
+
+on:
+  workflow_dispatch:
+    inputs:
+      copiar:
+        description: 'copiar los datos (si es «no», solo instala las tablas en el nuevo)'
+        required: false
+        default: 'si'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mudanza-nube
+  cancel-in-progress: false
+
+jobs:
+  mudar:
+    runs-on: ubuntu-latest
+    env:
+      VIEJO_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      VIEJO_CLAVE: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      VIEJO_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      NUEVO_REF: ${{ secrets.NUEVO_SUPABASE_REF }}
+      NUEVO_CLAVE: ${{ secrets.NUEVO_SUPABASE_DB_PASSWORD }}
+      NUEVO_TOKEN: ${{ secrets.NUEVO_SUPABASE_TOKEN }}
+    steps:
+      - name: ¿Están los secretos?
+        run: |
+          for v in VIEJO_REF VIEJO_CLAVE VIEJO_TOKEN NUEVO_REF NUEVO_CLAVE NUEVO_TOKEN; do [ -n "${!v}" ] || { echo "::error::Falta el secreto de $v"; exit 1; }; done
+          [ "$VIEJO_REF" != "$NUEVO_REF" ] || { echo "::error::El proyecto nuevo es el mismo viejo"; exit 1; }
+          echo "Secretos completos."
+      - uses: actions/checkout@v5
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.121.0
+      - name: Direcciones IPv4 de las dos bases de datos (pooler)
+        run: |
+          pool() { curl -fsS "https://api.supabase.com/v1/projects/$1/config/database/pooler" -H "Authorization: Bearer $2" | jq -r '[.[] | select(.database_type == "PRIMARY")][0] | "\(.db_host)|\(.db_user)"'; }
+          V=$(pool "$VIEJO_REF" "$VIEJO_TOKEN"); N=$(pool "$NUEVO_REF" "$NUEVO_TOKEN")
+          [ -n "$V" ] && [ "$V" != "null|null" ] && [ -n "$N" ] && [ "$N" != "null|null" ] || { echo "::error::No se pudo leer el pooler ($V / $N)"; exit 1; }
+          echo "VIEJO_HOST=${V%%|*}" >> "$GITHUB_ENV"; echo "VIEJO_USER=${V##*|}" >> "$GITHUB_ENV"
+          echo "NUEVO_HOST=${N%%|*}" >> "$GITHUB_ENV"; echo "NUEVO_USER=${N##*|}" >> "$GITHUB_ENV"
+          echo "Pooler viejo: ${V%%|*} · nuevo: ${N%%|*}"
+      - name: 1. Tablas, funciones y seguridad en el proyecto NUEVO
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.NUEVO_SUPABASE_TOKEN }}
+        run: |
+          supabase link --project-ref "$NUEVO_REF" --password "$NUEVO_CLAVE"
+          supabase db push --include-all --password "$NUEVO_CLAVE"
+      - name: 2. Copiar los datos (viejo → nuevo)
+        if: ${{ github.event.inputs.copiar != 'no' }}
+        run: |
+          set -o pipefail
+          V="host=$VIEJO_HOST port=5432 dbname=postgres user=$VIEJO_USER sslmode=require"
+          N="host=$NUEVO_HOST port=5432 dbname=postgres user=$NUEVO_USER sslmode=require"
+          PG="docker run --rm -i --network host -e PGPASSWORD postgres:17"
+          # Solo lectura en el viejo: datos (sin la estructura) de public y de los usuarios/identidades de la sesión.
+          PGPASSWORD="$VIEJO_CLAVE" $PG pg_dump "$V" --data-only --inserts --rows-per-insert=200 --on-conflict-do-nothing \
+            --no-owner --no-privileges -n public > /tmp/publico.sql
+          PGPASSWORD="$VIEJO_CLAVE" $PG pg_dump "$V" --data-only --inserts --rows-per-insert=200 --on-conflict-do-nothing \
+            --no-owner --no-privileges -t auth.users -t auth.identities > /tmp/auth.sql
+          ls -la /tmp/publico.sql /tmp/auth.sql
+          # En el nuevo: primero los usuarios y después lo demás, sin disparadores ni llaves foráneas mientras se copia.
+          for f in /tmp/auth.sql /tmp/publico.sql; do
+            ( echo "SET session_replication_role = replica;"; cat "$f" ) | PGPASSWORD="$NUEVO_CLAVE" $PG psql "$N" -v ON_ERROR_STOP=1 --single-transaction -q
+            echo "✅ Copiado: $f"
+          done
+      - name: 3. Comparar (filas en cada lado)
+        run: |
+          V="host=$VIEJO_HOST port=5432 dbname=postgres user=$VIEJO_USER sslmode=require"
+          N="host=$NUEVO_HOST port=5432 dbname=postgres user=$NUEVO_USER sslmode=require"
+          PG="docker run --rm -i --network host -e PGPASSWORD postgres:17"
+          Q="select 'usuarios', count(*) from auth.users union all select 'negocios', count(*) from public.negocios union all select 'datos_negocio', count(*) from public.datos_negocio union all select 'miembros', count(*) from public.miembros union all select 'dispositivos', count(*) from public.dispositivos union all select 'pagos', count(*) from public.pagos union all select 'respaldos', count(*) from public.respaldos union all select 'ventas', count(*) from public.ventas"
+          echo "== Proyecto viejo"; PGPASSWORD="$VIEJO_CLAVE" $PG psql "$V" -tA -F ' = ' -c "$Q"
+          echo "== Proyecto nuevo"; PGPASSWORD="$NUEVO_CLAVE" $PG psql "$N" -tA -F ' = ' -c "$Q"
