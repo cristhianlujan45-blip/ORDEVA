@@ -30,8 +30,8 @@ jobs:
     steps:
       - name: Consultar (solo lectura)
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.NUEVO_SUPABASE_TOKEN || secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ secrets.NUEVO_SUPABASE_REF || secrets.SUPABASE_PROJECT_REF }}
           NEGOCIO: ${{ github.event.inputs.negocio }}
           FACTURA: ${{ github.event.inputs.factura }}
           NOMBRE: ${{ github.event.inputs.nombre }}
@@ -230,8 +230,8 @@ jobs:
       - name: Libreta real (solo el nombre pedido)
         if: ${{ github.event.inputs.nombre != '' }}
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.NUEVO_SUPABASE_TOKEN || secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ secrets.NUEVO_SUPABASE_REF || secrets.SUPABASE_PROJECT_REF }}
           NEGOCIO: ${{ github.event.inputs.negocio }}
           NOMBRE: ${{ github.event.inputs.nombre }}
         run: |
