@@ -22,7 +22,8 @@ jobs:
           echo "== Configuración de cuentas del servidor (solo lo que importa aquí)"
           curl -sS "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
             | jq '{confirmar_correo_automatico: .mailer_autoconfirm, registro_abierto: (.disable_signup | not), correo_activo: .external_email_enabled,
-                   correo_propio_smtp: ((.smtp_host // "") != ""), correos_por_hora: .rate_limit_email_sent, confirmar_celular_automatico: .sms_autoconfirm}'
+                   correo_propio_smtp: ((.smtp_host // "") != ""), correos_por_hora: .rate_limit_email_sent, confirmar_celular_automatico: .sms_autoconfirm}' \
+            || echo "(No se pudo leer la configuración de entrada con esta llave: se sigue con lo demás.)"   # 2.0.2: la llave del proyecto nuevo no da este permiso
           cat > /tmp/q.sql <<'SQL'
           select json_build_object(
             'ahora_bogota', (now() at time zone 'America/Bogota')::text,
