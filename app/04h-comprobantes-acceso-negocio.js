@@ -1573,7 +1573,12 @@ function showAuth(firstRun){
         if(nb){
           ocupado('⏳ Buscando tu cuenta…');
           try{ await authEntrarDesdeNube(user, pass); authLoginClear(user); authGuardarEnEquipo(user, pass); document.getElementById('authPass').value = ''; try{ window.ventoHuella && window.ventoHuella.ofrecer(user); }catch(x){} return; }
-          catch(x){ if(!authClaveMala(x)){ err.textContent = nb.msgError(x); return; } }
+          catch(x){ if(!authClaveMala(x)){
+            err.textContent = nb.msgError(x);
+            // 2.0.1: sin nube no se puede revisar una contraseña nueva. Si la cuenta ya estaba en este celular, se entra
+            // con la contraseña que se usaba EN ESTE celular (o con el PIN / la huella), y se sigue vendiendo sin nube.
+            if(authUsers().some(u => u.user === user)) err.textContent += ' Mientras tanto, entra con la contraseña que usabas en este celular (o con tu PIN o huella): todo lo tuyo está guardado aquí.';
+            return; } }
         }
         authLoginFail(user);
         err.textContent = authEsCorreo(user) ? 'Correo o contraseña incorrectos.' : 'Usuario o contraseña incorrectos.';
