@@ -90,9 +90,9 @@ jobs:
     if: github.event_name != 'schedule' && github.ref == 'refs/heads/claude/precio-margen-productos-tabla-mioclt'
     runs-on: ubuntu-latest
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.NUEVO_SUPABASE_TOKEN || secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.NUEVO_SUPABASE_DB_PASSWORD || secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ secrets.NUEVO_SUPABASE_REF || secrets.SUPABASE_PROJECT_REF }}
     steps:
       - name: ¿Está autorizado?
         id: listo
@@ -325,8 +325,8 @@ jobs:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     env:
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.NUEVO_SUPABASE_DB_PASSWORD || secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ secrets.NUEVO_SUPABASE_REF || secrets.SUPABASE_PROJECT_REF }}
     steps:
       - name: Consultar cobros pendientes en Wompi / Nequi
         run: |

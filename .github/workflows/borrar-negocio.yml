@@ -34,8 +34,8 @@ jobs:
     steps:
       - name: Revisar o borrar
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.NUEVO_SUPABASE_TOKEN || secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ secrets.NUEVO_SUPABASE_REF || secrets.SUPABASE_PROJECT_REF }}
           NEG: ${{ github.event.inputs.negocio }}
           HUELLA: ${{ github.event.inputs.huella }}
           MODO: ${{ github.event.inputs.modo }}
