@@ -1,0 +1,18 @@
+# ORDEVA · Igualar la «Data API» y los permisos del proyecto NUEVO de Supabase con los del viejo (solo lee el viejo).
+name: Mudanza · ajustes de la nube nueva
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  ajustar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Igualar Data API y permisos
+        env:
+          VIEJO_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          VIEJO_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          NUEVO_REF: ${{ secrets.NUEVO_SUPABASE_REF }}
+          NUEVO_TOKEN: ${{ secrets.NUEVO_SUPABASE_TOKEN }}
+        run: python3 puente/mudanza-ajustes.py
