@@ -27,6 +27,7 @@ concurrency:
 jobs:
   mudar:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     env:
       VIEJO_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
       VIEJO_CLAVE: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -58,29 +59,11 @@ jobs:
         run: |
           supabase link --project-ref "$NUEVO_REF" --password "$NUEVO_CLAVE"
           supabase db push --include-all --password "$NUEVO_CLAVE"
-      - name: 2. Copiar los datos (viejo → nuevo)
+      - name: 2. Copiar los datos (viejo → nuevo) y comparar
         if: ${{ github.event.inputs.copiar != 'no' }}
-        run: |
-          set -o pipefail
-          V="host=$VIEJO_HOST port=5432 dbname=postgres user=$VIEJO_USER sslmode=require"
-          N="host=$NUEVO_HOST port=5432 dbname=postgres user=$NUEVO_USER sslmode=require"
-          PG="docker run --rm -i --network host -e PGPASSWORD postgres:17"
-          # Solo lectura en el viejo: datos (sin la estructura) de public y de los usuarios/identidades de la sesión.
-          PGPASSWORD="$VIEJO_CLAVE" $PG pg_dump "$V" --data-only --inserts --rows-per-insert=200 --on-conflict-do-nothing \
-            --no-owner --no-privileges -n public > /tmp/publico.sql
-          PGPASSWORD="$VIEJO_CLAVE" $PG pg_dump "$V" --data-only --inserts --rows-per-insert=200 --on-conflict-do-nothing \
-            --no-owner --no-privileges -t auth.users -t auth.identities > /tmp/auth.sql
-          ls -la /tmp/publico.sql /tmp/auth.sql
-          # En el nuevo: primero los usuarios y después lo demás, sin disparadores ni llaves foráneas mientras se copia.
-          for f in /tmp/auth.sql /tmp/publico.sql; do
-            ( echo "SET session_replication_role = replica;"; cat "$f" ) | PGPASSWORD="$NUEVO_CLAVE" $PG psql "$N" -v ON_ERROR_STOP=1 --single-transaction -q
-            echo "✅ Copiado: $f"
-          done
-      - name: 3. Comparar (filas en cada lado)
-        run: |
-          V="host=$VIEJO_HOST port=5432 dbname=postgres user=$VIEJO_USER sslmode=require"
-          N="host=$NUEVO_HOST port=5432 dbname=postgres user=$NUEVO_USER sslmode=require"
-          PG="docker run --rm -i --network host -e PGPASSWORD postgres:17"
-          Q="select 'usuarios', count(*) from auth.users union all select 'negocios', count(*) from public.negocios union all select 'datos_negocio', count(*) from public.datos_negocio union all select 'miembros', count(*) from public.miembros union all select 'dispositivos', count(*) from public.dispositivos union all select 'pagos', count(*) from public.pagos union all select 'respaldos', count(*) from public.respaldos union all select 'ventas', count(*) from public.ventas"
-          echo "== Proyecto viejo"; PGPASSWORD="$VIEJO_CLAVE" $PG psql "$V" -tA -F ' = ' -c "$Q"
-          echo "== Proyecto nuevo"; PGPASSWORD="$NUEVO_CLAVE" $PG psql "$N" -tA -F ' = ' -c "$Q"
+        timeout-minutes: 60
+        env:
+          VIEJO_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          NUEVO_TOKEN: ${{ secrets.NUEVO_SUPABASE_TOKEN }}
+        # Por la API de administración: la base vieja está bloqueada y no deja conectarse directo (se quedaba esperando).
+        run: python3 puente/mudanza-copiar.py
