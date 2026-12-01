@@ -397,3 +397,7 @@ de $1.400 a distinta hora) siguen sonando los dos.
 
 ## 2.0.3 — La fecha del borde de la gráfica de Inicio ya no se sale (pasaba el día 1 de cada mes)
 - El CI de la 2.0.2 falló en `graficas1929` el 1 de diciembre: en «este mes» con un solo día, Inicio muestra los últimos 7 días con fechas largas («mar 1»), y la del borde derecho, centrada en el borde, quedaba medio afuera. No era por el cambio de la 2.0.2 (el código viejo también falla ese día). Ahora la fecha del borde se alinea hacia adentro si no cabe.
+
+## 2.0.4 — «Esperando el pago» se pone verde más rápido
+- El CI de la 2.0.3 falló en `pagosequipos` 7: el computador esperando el pago de la Mesa 4 no se puso verde dentro de ~50 s (el pago sí llegó y quedó registrado una vez). Medido aquí: tardaba 8–10 s (también con el código de antes de la 1.99.97: esperaba la siguiente revisión de pagos cuando el aviso al instante no llegaba); con el CI lento se pasó del tope.
+- Ahora, mientras «Esperando el pago» está abierto (el cliente está pagando enfrente), se preguntan los pagos cada 3 s los primeros 10 min. Medido: 2,5 s las tres veces. No suma consumo de la nube fuera de esa pantalla.
