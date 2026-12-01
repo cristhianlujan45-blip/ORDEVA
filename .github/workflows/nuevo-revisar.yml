@@ -1,0 +1,21 @@
+# ORDEVA · ¿Están bien los secretos del proyecto NUEVO de Supabase? (SOLO LECTURA; no muestra ningún secreto)
+name: Revisar proyecto nuevo
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Revisar (solo sí/no)
+        env:
+          TOKEN: ${{ secrets.NUEVO_SUPABASE_TOKEN }}
+          REF: ${{ secrets.NUEVO_SUPABASE_REF }}
+          CLAVE: ${{ secrets.NUEVO_SUPABASE_DB_PASSWORD }}
+        run: |
+          for v in TOKEN REF CLAVE; do if [ -n "${!v}" ]; then echo "$v: sí está"; else echo "$v: FALTA"; fi; done
+          [ -n "$TOKEN" ] && [ -n "$REF" ] || exit 1
+          curl -sS "https://api.supabase.com/v1/projects/$REF" -H "Authorization: Bearer $TOKEN" | jq '{nombre: .name, estado: .status, region: .region}'
+          [ -n "$CLAVE" ] || exit 1
+          sudo apt-get install -y -qq postgresql-client >/dev/null 2>&1 || true
+          PGPASSWORD="$CLAVE" psql "host=db.$REF.supabase.co port=5432 user=postgres dbname=postgres sslmode=require connect_timeout=15" -tAc "select 'clave de la base de datos: funciona'" 2>&1 | sed 's/password[^ ]*//g' | head -3
