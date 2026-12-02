@@ -820,6 +820,7 @@ function updateVoiceFabUI(){
   const fab = document.getElementById('voiceFab');
   if(!fab) return;
   fab.classList.toggle('listening', voiceListening);
+  try{ const vm = document.getElementById('vozMesaBtn'); if(vm) vm.classList.toggle('escuchando', voiceListening); }catch(e){}
   // Escuchando: cuadrado de «detener» con ondas; en reposo: el micrófono moderno (mismo dibujo del HTML).
   fab.querySelector('.voice-fab-icon').innerHTML = voiceListening
     ? '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2.5" fill="currentColor"/><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 9v6"/><path d="M21 9v6"/></g></svg>'
@@ -2219,3 +2220,20 @@ renameTableInput.addEventListener('keydown', (e)=>{
   if(e.key === 'Enter') saveTableRename();
 });
 renameOverlay.addEventListener('click', (e)=>{ if(e.target === renameOverlay) closeRenameModal(); });
+
+// 2.0.6 · Micrófono dentro de la cuenta (en la casilla de buscar). Con la cuenta abierta se esconde el botón flotante (tapaba
+// el saldo); el de la casilla hace exactamente lo mismo. Solo sale si el micrófono está prendido y visible en este equipo.
+(function(){
+  const ov = document.getElementById('overlay'), vm = document.getElementById('vozMesaBtn'), wrap = document.getElementById('voiceFabWrap');
+  if(!ov || !vm || !wrap) return;
+  vm.addEventListener('click', () => { const f = document.getElementById('voiceFab'); if(f) f.click(); });
+  const pintar = () => {
+    const abierta = ov.classList.contains('show');
+    const fabVisible = typeof micEnabled === 'undefined' ? true : (micEnabled && !voiceFabWasHidden);
+    const usar = abierta && fabVisible && !!(window.SpeechRecognition || window.webkitSpeechRecognition || window.VentoAndroid);
+    vm.hidden = !usar;
+    document.body.classList.toggle('cuenta-con-voz', usar);
+  };
+  new MutationObserver(pintar).observe(ov, { attributes: true, attributeFilter: ['class'] });
+  pintar();
+})();
