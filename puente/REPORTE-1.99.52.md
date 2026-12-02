@@ -424,3 +424,7 @@ de $1.400 a distinta hora) siguen sonando los dos.
 ## 2.0.9 — La cuenta ya no repite el mismo valor 4 veces (diseño)
 - Sin abonos ni deuda, la cuenta mostraba el mismo valor en Total, Consumo, Saldo pendiente y «Cobrar». Ahora Consumo, Pagado y Saldo pendiente se esconden en ese caso (quedan Total y Cobrar); con un abono vuelven, porque ahí sí dicen algo distinto. Solo en la cuenta de la mesa (la de cada persona queda igual).
 - Prueba nueva `resumencuenta209` (3 bien; falla sin el cambio). Pasan mesa 51, cuentas 43, mesapersonas 22, cuentacliente 57, mesacomoda 16, diseno199 50, apariencias 16, pagocuenta1948 8, quitarseguro207 13, micencuenta206 6, qrcuenta 12, cuentatamano1979 4.
+
+## 2.0.10 — Una mesa libre al lado de una ocupada ya no se estira (diseño)
+- En la lista de mesas, la tarjeta libre que quedaba en la misma fila que una ocupada se estiraba a 150 px con un hueco vacío. Ahora mide lo suyo (112 px, igual que las otras libres); la ocupada resalta más.
+- `resumencuenta209` 3 (4 bien; falla sin el cambio). Pasan mesa 51, planomesas1944 18, nombrecuenta202 5, diseno199 50, apariencias 16, mesacomoda 16, mesarepetida 12, sincmesas 24, modulos 13.
