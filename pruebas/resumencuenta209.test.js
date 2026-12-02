@@ -28,6 +28,10 @@ const BASE = process.env.VENTO_BASE || 'http://localhost:8765';
     await p.waitForTimeout(300);
     v = await vis();
     chk('2. Con un abono vuelven Consumo, Pagado y Saldo pendiente ($5.500)', v.consumo && v.pagado && v.saldo && /5\.500/.test(v.saldoTxt), v);
+    await p.evaluate(() => { document.getElementById('overlay').classList.remove('show'); currentTable = null; data.tables[4].name = 'Don Pedro'; saveData(); renderMesas(); });
+    await p.waitForTimeout(400);
+    const alt = await p.evaluate(() => { const ts = [...document.querySelectorAll('#tableGrid > .ticket')]; const h = i => Math.round(ts[i].getBoundingClientRect().height); return { libreSola: h(0), libreJunto: h(2), ocupada: h(3) }; });
+    chk('3. La mesa libre al lado de la ocupada mide lo mismo que las otras libres (no se estira)', alt.libreJunto === alt.libreSola && alt.ocupada > alt.libreJunto, alt);
     await ctx.close();
   }catch(e){ mal++; console.log('❌ Error: ' + e.message); }
   chk('Sin errores de página', errs.length === 0, errs);
