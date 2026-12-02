@@ -28,7 +28,7 @@ const BASE = process.env.VENTO_BASE || 'http://localhost:8765';
       return { visible: !vm.hidden && r.width > 30, dentro: r.left >= caja.left && r.right <= caja.right && r.top >= caja.top - 1 && r.bottom <= caja.bottom + 1,
         noTapaLector: r.right <= s.left + 1, tam: [Math.round(r.width), Math.round(r.height)], fab: getComputedStyle(w).display }; });
     chk('1. Con la cuenta abierta, el micrófono está dentro de «Buscar producto…»', a.visible && a.dentro, a);
-    chk('2. No tapa el lector de códigos y es del mismo tamaño (40×40)', a.noTapaLector && a.tam[0] === 40 && a.tam[1] === 40, a);
+    chk('2. No tapa el lector de códigos y mide 44×44 (tamaño cómodo para el dedo)', a.noTapaLector && a.tam[0] === 44 && a.tam[1] === 44, a);
     chk('3. El micrófono flotante se esconde (ya no tapa el saldo)', a.fab === 'none', a);
     await p.click('#vozMesaBtn');
     chk('4. Tocar el micrófono de la casilla hace lo mismo que el flotante', await p.evaluate(() => window.__clicsFab()) === 1);

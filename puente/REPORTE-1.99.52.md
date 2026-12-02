@@ -409,3 +409,6 @@ de $1.400 a distinta hora) siguen sonando los dos.
 ## 2.0.6 — El micrófono ya no tapa el saldo de la cuenta (diseño)
 - Con una cuenta abierta, el micrófono flotante tapaba «SALDO PENDIENTE $…». Ahora el micrófono queda dentro de la casilla «Buscar producto…», al lado del lector de códigos (mismo tamaño, se pone rojo mientras escucha) y el flotante se esconde. Al cerrar la cuenta vuelve el flotante. Solo aparece si el micrófono está prendido en ese equipo.
 - Prueba nueva `micencuenta206` (6 bien; falla sin el cambio). Pasan también mesa 51, cuentas 43, mesapersonas 22, cuentacliente 57, apariencias 16, modulos 13, nombrecuenta202 5, microfono 68, voz1ra 7, vozcomandos 109, mesacomoda 16, productomesa 7.
+
+## 2.0.7 — Botones de la casilla de buscar a 44 px
+- La prueba de diseño (`diseno199` 13) en la nube marcó que el micrófono nuevo medía 40 px; en el celular los botones de la cuenta deben medir 44 px o más. Ahora el micrófono y el lector de códigos miden 44×44. Pasan diseno199 50, micencuenta206 6, mesa 51, microfono 68, apariencias 16.
