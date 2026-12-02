@@ -18,13 +18,15 @@ const BASE = (process.env.VENTO_BASE || 'http://localhost:8765') + '/index.html'
     const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
     await p.goto(BASE); await p.waitForTimeout(1000);
     await p.evaluate(async () => { await enterApp('test', null); document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')); window.showConfirm = async () => true; });
+    // 2.0.8: quitar algo que ya estaba en la cuenta abre la ventana de confirmación (el dueño solo confirma).
+    const confirmarQuitar = async () => { if(await p.isVisible('#vfOv.show #vqSi')){ await p.click('#vqSi'); } await p.waitForTimeout(400); };
     const aviso = () => p.evaluate(() => { const a = document.getElementById('spAviso'); return a && !a.hidden && a.getClientRects().length ? a.textContent : ''; });
     const abrir = async (id, mesa) => { await p.evaluate(([id, mesa]) => { document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')); data.tables[id] = mesa; saveData(); openTableModal(id); }, [id, mesa]); await p.waitForTimeout(500); };
     // 1
     await abrir(1, { items: [{ productId: 'a', name: 'Bulto concentrado', price: 27000, qty: 1, history: [] }, { productId: 'b', name: 'Abono orgánico', price: 74800, qty: 1, history: [] }], people: [],
       payments: [{ method: 'transferencia', amount: 27000, note: 'Nequi' }, { method: 'transferencia', amount: 74800, note: 'Nequi' }] });
     chk('5. Cuenta pagada justa: no avisa nada', !(await aviso()));
-    await p.evaluate(() => document.querySelector('#itemsContainer .li-remove[data-idx="0"]').click()); await p.waitForTimeout(500);
+    await p.evaluate(() => document.querySelector('#itemsContainer .li-remove[data-idx="0"]').click()); await p.waitForTimeout(300); await confirmarQuitar();
     const a1 = await aviso();
     chk('1. Se quitó un producto ya pagado: «Pagaron $27.000 de más»', /Pagaron \$\s?27\.000 de más/.test(a1), a1);
     // 2
@@ -33,7 +35,7 @@ const BASE = (process.env.VENTO_BASE || 'http://localhost:8765') + '/index.html'
     chk('2. «Ya se lo devolví»: al cerrar, la venta y sus pagos cuadran ($74.800)', r2.total === 74800 && r2.pagos === 74800 && /devuelto/.test(r2.nota), r2);
     // 3
     await abrir(2, { items: [{ productId: 'a', name: 'Semilla', price: 20000, qty: 1, history: [] }, { productId: 'b', name: 'Abono', price: 30000, qty: 1, history: [] }], people: [], payments: [{ method: 'debe', amount: 50000, note: 'Tania' }] });
-    await p.evaluate(() => document.querySelector('#itemsContainer .li-remove[data-idx="0"]').click()); await p.waitForTimeout(500);
+    await p.evaluate(() => document.querySelector('#itemsContainer .li-remove[data-idx="0"]').click()); await p.waitForTimeout(300); await confirmarQuitar();
     const r3 = await p.evaluate(() => data.tables[2].payments.map(x => x.method + ':' + x.amount).join());
     chk('3. Lo fiado que sobra se ajusta solo: queda debiendo $30.000, sin aviso', r3 === 'debe:30000' && !(await aviso()), { r3, a: await aviso() });
     // 4

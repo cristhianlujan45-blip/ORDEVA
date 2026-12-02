@@ -428,3 +428,4 @@ de $1.400 a distinta hora) siguen sonando los dos.
 ## 2.0.10 — Una mesa libre al lado de una ocupada ya no se estira (diseño)
 - En la lista de mesas, la tarjeta libre que quedaba en la misma fila que una ocupada se estiraba a 150 px con un hueco vacío. Ahora mide lo suyo (112 px, igual que las otras libres); la ocupada resalta más.
 - `resumencuenta209` 3 (4 bien; falla sin el cambio). Pasan mesa 51, planomesas1944 18, nombrecuenta202 5, diseno199 50, apariencias 16, mesacomoda 16, mesarepetida 12, sincmesas 24, modulos 13.
+- CI de la 2.0.8: `sobrepago1950` suponía que la ✕ usaba la confirmación vieja (la reemplazaba por «sí»); ahora confirma en la ventana nueva (cambio esperado). `entrar` («…su negocio en la nube») falló una vez en la nube y pasa aquí 35/35; no toca nada de lo cambiado: se vigila en la siguiente corrida. Pasan también facturasorden 21, modos 55, nombres1938 4, sonidomesa 13, sonidos 38, tableta1932 16.
