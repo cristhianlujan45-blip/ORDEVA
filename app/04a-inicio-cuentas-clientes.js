@@ -739,7 +739,9 @@ function recordItemHistory(item, qty){
   if(!item.history) item.history = [];
   // 1.69.1: «k» hace único cada toque. Si dos celulares tocaban «+» en el mismo milisegundo, sus anotaciones eran idénticas
   // y al juntar los datos parecían una sola: se contaba un toque en vez de dos.
-  item.history.push({ qty, at: Date.now(), k: Math.random().toString(36).slice(2, 8) });
+  // 2.0.8: «by» = quién lo hizo (margen de 2 min para quitar sin clave lo que uno mismo acaba de agregar: app/31).
+  const by = (typeof authUser !== 'undefined' && authUser) || '';
+  item.history.push(by ? { qty, at: Date.now(), k: Math.random().toString(36).slice(2, 8), by } : { qty, at: Date.now(), k: Math.random().toString(36).slice(2, 8) });
   try{ invOnSale(item, qty); }catch(e){}
   if(qty) sonidoPos(qty > 0 ? 'add' : 'remove');   // todo +/− de una cuenta pasa por aquí (toques, favoritos, escáner, voz)
   if(item.history.length > 30) item.history = item.history.slice(-30);
@@ -789,21 +791,33 @@ function attachQtyStepperHandlers(container, t0, rerender){
     });
   });
   container.querySelectorAll('.li-qty-minus').forEach(btn=>{
-    btn.addEventListener('click', (e)=>{
+    btn.addEventListener('click', async (e)=>{
       e.stopPropagation();
       const idx = parseInt(btn.dataset.idx, 10);
-      const { t, it } = stepperActual(t0, idx);
+      let { t, it } = stepperActual(t0, idx);
       if(!it) return;
-      if(it.qty <= 1){
-        noteManualChange(tableIdOf(t), it.name, -it.qty);
+      // 2.0.8: quitar lo que ya estaba en la cuenta pide confirmar (jefe) o la clave del dueño (equipo): app/31.
+      let n = 1, res = null;
+      if(window.ventoQuitar){
+        res = await window.ventoQuitar.pedir({ mesa: tableIdOf(t), item: it, cantidad: 1, via: 'menos' });
+        if(!res) return;
+        ({ t, it } = stepperActual(t0, idx));   // pudo cambiar mientras se preguntaba (otro celular)
+        if(!it) return;
+        n = Math.min(it.qty, res.cantidad || 1);
+      }
+      const mesaId = tableIdOf(t);
+      if(it.qty <= n){
+        n = it.qty;
+        noteManualChange(mesaId, it.name, -it.qty);
         try{ invOnSale(it, -it.qty); }catch(e){}
         t.items.splice(t.items.indexOf(it), 1);
         sonidoPos('remove');
       } else {
-        it.qty -= 1;
-        recordItemHistory(it, -1);
-        noteManualChange(tableIdOf(t), it.name, -1);
+        it.qty -= n;
+        recordItemHistory(it, -n);
+        noteManualChange(mesaId, it.name, -n);
       }
+      if(res) try{ window.ventoQuitar.hecho({ mesa: mesaId, item: it, cantidad: n, res }); }catch(x){}
       saveData();
       rerender();
       renderMesas();
@@ -2199,7 +2213,28 @@ function extractVoiceTableId(rawText){
 
 // Un comando de voz suena UNA sola vez aunque agregue 5 unidades o una lista; lo de la app de meseros no suena aquí.
 function applyVoiceItems(tableId, items, mode){
-  return (window.__pedidoOrigen ? sinSonidoPos : sonidoLote)(() => aplicarItemsVoz(tableId, items, mode));
+  const r = (window.__pedidoOrigen ? sinSonidoPos : sonidoLote)(() => aplicarItemsVoz(tableId, items, mode));
+  if(r && r.porAutorizar && r.porAutorizar.length) setTimeout(() => quitarVozAutorizando(tableId, r.porAutorizar), 0);
+  return r;
+}
+// 2.0.8: lo que la voz quiere quitar y ya estaba en la cuenta (no es de los últimos 2 min de este usuario) no se quita
+// en silencio: se pide confirmar (jefe) o la clave del dueño (equipo), uno por uno (app/31).
+async function quitarVozAutorizando(tableId, lista){
+  for(const q of lista){
+    const t = data.tables[tableId]; if(!t || !t.items) return;
+    const it = t.items.find(x => x.productId === q.productId && !x.personId); if(!it) continue;
+    const res = await window.ventoQuitar.pedir({ mesa: tableId, item: it, cantidad: Math.min(q.n, it.qty), via: 'voz' });
+    if(!res) continue;
+    const t2 = data.tables[tableId], it2 = t2 && (t2.items || []).find(x => x.productId === q.productId && !x.personId); if(!it2) continue;
+    const n = Math.min(it2.qty, res.cantidad || q.n);
+    if(n >= it2.qty){ try{ invOnSale(it2, -it2.qty); }catch(e){} t2.items.splice(t2.items.indexOf(it2), 1); sonidoPos('remove'); }
+    else { it2.qty -= n; recordItemHistory(it2, -n); }
+    noteManualChange(tableId, it2.name, -n);
+    try{ window.ventoQuitar.hecho({ mesa: tableId, item: it2, cantidad: n, res }); }catch(x){}
+    saveData();
+    try{ if(currentTable === tableId){ renderModalItems(); renderPeople(); } }catch(e){}
+    renderMesas();
+  }
 }
 function aplicarItemsVoz(tableId, items, mode){
   mode = mode || 'add';
@@ -2209,6 +2244,9 @@ function aplicarItemsVoz(tableId, items, mode){
   pushVoiceUndoSnapshot(tableId);
   const added = [];
   const notFound = [];
+  const porAutorizar = [];
+  // 2.0.8: ¿hay que autorizar para quitar n de este renglón? (no aplica a cancelar un pedido: window.__sinPuerta)
+  const pideAut = (ex, n) => !!(window.ventoQuitar && !window.__sinPuerta && n > window.ventoQuitar.libres(ex));
   items.forEach(it => {
     const product = matchProductVoice(it.productText);
     if(!product){ const amb = window.__vozAmbiguo; notFound.push(amb ? it.productText + ' (¿' + amb.map(p => p.size || 'sin tamaño').join(' o ') + '? dilo con el tamaño)' : it.productText); return; }
@@ -2216,7 +2254,9 @@ function aplicarItemsVoz(tableId, items, mode){
 
     if(mode === 'set'){
       const target = Math.max(0, it.qty);
-      if(target === 0){
+      if(existing && target < existing.qty && pideAut(existing, existing.qty - target)){
+        porAutorizar.push({ productId: existing.productId, n: existing.qty - target, name: vozNombreConTam(product) });
+      } else if(target === 0){
         if(existing){ try{ invOnSale(existing, -existing.qty); }catch(e){} t.items.splice(t.items.indexOf(existing), 1); sonidoPos('remove'); }
         added.push({ name: vozNombreConTam(product), qty: 0 });
       } else if(existing){
@@ -2232,7 +2272,9 @@ function aplicarItemsVoz(tableId, items, mode){
       }
     } else if(mode === 'subtract'){
       const qn = Math.max(1, it.qty || 1);
-      if(existing){
+      if(existing && pideAut(existing, Math.min(qn, existing.qty))){
+        porAutorizar.push({ productId: existing.productId, n: Math.min(qn, existing.qty), name: vozNombreConTam(product) });
+      } else if(existing){
         const newQty = existing.qty - qn;
         if(newQty <= 0){
           try{ invOnSale(existing, -existing.qty); }catch(e){}
@@ -2274,7 +2316,7 @@ function aplicarItemsVoz(tableId, items, mode){
     // Nada cambió: descarta el snapshot vacío que se acaba de guardar
     voiceUndoStack.pop();
   }
-  return { added, notFound, mode };
+  return { added, notFound, mode, porAutorizar };
 }
 
 let voiceMalePreferred = true;

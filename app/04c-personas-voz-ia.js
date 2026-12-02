@@ -385,18 +385,23 @@ function renderModalItems(){
         const idx = parseInt(btn.dataset.idx,10);
         const it = t.items[idx];
         if(!it) return;
-        const ok = await showConfirm({
-          title: '¿Quitar este producto?',
-          message: 'Vas a quitar "' + it.name + '" ×' + it.qty + ' (' + fmt(it.price*it.qty) + ') de esta cuenta. Esta acción no se puede deshacer.',
-          confirmText: 'Sí, quitar',
-          cancelText: 'Cancelar',
-          icon: '🗑️'
-        });
-        if(!ok) return;
-        noteManualChange(currentTable, it.name, -it.qty);
-        try{ invOnSale(it, -it.qty); }catch(e){}
-        t.items.splice(idx,1);
-        sonidoPos('remove');
+        // 2.0.8: confirmar (jefe) o la clave del dueño (equipo), salvo lo que uno mismo agregó hace < 2 min: app/31.
+        let res = null;
+        if(window.ventoQuitar){ res = await window.ventoQuitar.pedir({ mesa: currentTable, item: it, cantidad: it.qty, via: 'quitar' }); if(!res) return; }
+        else if(!(await showConfirm({ title: '¿Quitar este producto?', message: 'Vas a quitar "' + it.name + '" ×' + it.qty + '.', confirmText: 'Sí, quitar', cancelText: 'Cancelar', icon: '🗑️' }))) return;
+        if(t.items.indexOf(it) < 0) return;
+        const n = res ? Math.min(it.qty, res.cantidad || it.qty) : it.qty;
+        if(n >= it.qty){
+          noteManualChange(currentTable, it.name, -it.qty);
+          try{ invOnSale(it, -it.qty); }catch(e){}
+          t.items.splice(t.items.indexOf(it), 1);
+          sonidoPos('remove');
+        } else {
+          it.qty -= n;
+          recordItemHistory(it, -n);
+          noteManualChange(currentTable, it.name, -n);
+        }
+        if(res) try{ window.ventoQuitar.hecho({ mesa: currentTable, item: it, cantidad: n, res }); }catch(x){}
         saveData();
         renderModalItems();
         renderMesas();
@@ -1004,18 +1009,23 @@ function renderPersonModalItems(){
         const idx = parseInt(btn.dataset.idx,10);
         const it = t.items[idx];
         if(!it) return;
-        const ok = await showConfirm({
-          title: '¿Quitar este producto?',
-          message: 'Vas a quitar "' + it.name + '" ×' + it.qty + ' (' + fmt(it.price*it.qty) + ') de su cuenta. Esta acción no se puede deshacer.',
-          confirmText: 'Sí, quitar',
-          cancelText: 'Cancelar',
-          icon: '🗑️'
-        });
-        if(!ok) return;
-        noteManualChange(currentTable, it.name, -it.qty);
-        try{ invOnSale(it, -it.qty); }catch(e){}
-        t.items.splice(idx,1);
-        sonidoPos('remove');
+        // 2.0.8: confirmar (jefe) o la clave del dueño (equipo), salvo lo que uno mismo agregó hace < 2 min: app/31.
+        let res = null;
+        if(window.ventoQuitar){ res = await window.ventoQuitar.pedir({ mesa: currentTable, item: it, cantidad: it.qty, via: 'quitar' }); if(!res) return; }
+        else if(!(await showConfirm({ title: '¿Quitar este producto?', message: 'Vas a quitar "' + it.name + '" ×' + it.qty + '.', confirmText: 'Sí, quitar', cancelText: 'Cancelar', icon: '🗑️' }))) return;
+        if(t.items.indexOf(it) < 0) return;
+        const n = res ? Math.min(it.qty, res.cantidad || it.qty) : it.qty;
+        if(n >= it.qty){
+          noteManualChange(currentTable, it.name, -it.qty);
+          try{ invOnSale(it, -it.qty); }catch(e){}
+          t.items.splice(t.items.indexOf(it), 1);
+          sonidoPos('remove');
+        } else {
+          it.qty -= n;
+          recordItemHistory(it, -n);
+          noteManualChange(currentTable, it.name, -n);
+        }
+        if(res) try{ window.ventoQuitar.hecho({ mesa: currentTable, item: it, cantidad: n, res }); }catch(x){}
         saveData();
         renderPersonModalItems();
         renderMesas();

@@ -412,3 +412,11 @@ de $1.400 a distinta hora) siguen sonando los dos.
 
 ## 2.0.7 — Botones de la casilla de buscar a 44 px
 - La prueba de diseño (`diseno199` 13) en la nube marcó que el micrófono nuevo medía 40 px; en el celular los botones de la cuenta deben medir 44 px o más. Ahora el micrófono y el lector de códigos miden 44×44. Pasan diseno199 50, micencuenta206 6, mesa 51, microfono 68, apariencias 16.
+
+## 2.0.8 — Seguridad al quitar productos de las mesas (opción A, elegida por el dueño)
+- Diseño: `docs/superpowers/specs/2026-12-02-seguridad-quitar-productos-design.md` · plan: `docs/superpowers/plans/2026-12-02-seguridad-quitar-productos.md`.
+- Módulo nuevo `app/31-quitar-seguro.js` (`window.ventoQuitar`). Lo usan el «−», el ✕ de la cuenta y de la persona, y la voz (restar o poner en 0).
+- Lo que uno mismo agregó hace < 2 min se quita sin preguntar. Lo demás: el dueño/administrador confirma; el equipo elige el motivo y el dueño escribe su clave de autorización (la de «👥 Permisos del equipo»). Sin clave puesta, el equipo no puede quitar. Después de autorizar, 60 s sin volver a pedirla en esa misma mesa.
+- «Se dañó o se regó» no vuelve al inventario. Cancelar un pedido aceptado sigue restando lo que ese pedido agregó, sin clave.
+- Registro en la auditoría («producto quitado», con motivo y 🔑) → también llega a «📜 Actividad del equipo». El jefe ve «🗑️ Productos quitados hoy» en Ajustes → Negocio y una línea en el cierre de caja.
+- Prueba nueva `quitarseguro207` (13 bien; sin el módulo falla). Pasan mesa 51, cuentas 43, mesapersonas 22, cuentacliente 57, vozcomandos 109, vozundo, microfono 68, productomesa 7, voz1ra 7, equipoactividad 32, cajaextra 14, cajapro 56, diseno199 50, apariencias 16, modulos 13, micencuenta206 6, mesacomoda 16, mesarepetida 12, sincmesas 24.
