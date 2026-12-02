@@ -401,3 +401,7 @@ de $1.400 a distinta hora) siguen sonando los dos.
 ## 2.0.4 — «Esperando el pago» se pone verde más rápido
 - El CI de la 2.0.3 falló en `pagosequipos` 7: el computador esperando el pago de la Mesa 4 no se puso verde dentro de ~50 s (el pago sí llegó y quedó registrado una vez). Medido aquí: tardaba 8–10 s (también con el código de antes de la 1.99.97: esperaba la siguiente revisión de pagos cuando el aviso al instante no llegaba); con el CI lento se pasó del tope.
 - Ahora, mientras «Esperando el pago» está abierto (el cliente está pagando enfrente), se preguntan los pagos cada 3 s los primeros 10 min. Medido: 2,5 s las tres veces. No suma consumo de la nube fuera de esa pantalla.
+
+## 2.0.5 — Asesores de Supabase: search_path fijo y una regla más rápida (servidor)
+- 16 funciones de ayuda (ninguna SECURITY DEFINER) quedaban sin search_path fijo: ahora `public, extensions` (migración 20261210000000). La prueba del servidor `funcionesanon` 4 revisa que no quede ninguna (falla sin la migración).
+- La regla «pagos_ver» llamaba auth.uid() por cada fila; ahora (select auth.uid()), una vez por consulta. Mismo permiso (prueba `pagosprivados`: 42 bien).

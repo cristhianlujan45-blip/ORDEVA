@@ -3,6 +3,7 @@
 //  1. Sin sesión: reservas_avisos_lista y reservas_ical_links_ver ni siquiera se pueden llamar (permiso denegado).
 //  2. El dueño del negocio sí puede (como antes).
 //  3. Las públicas a propósito siguen abiertas sin sesión (canal_leer, reservas_publico_info).
+//  4. 2.0.5: ninguna función queda sin search_path fijo.
 // Corre solo:   node pruebas/servidor/funcionesanon.test.js
 'use strict';
 const { iniciar } = require('./supabase-local');
@@ -25,6 +26,8 @@ if (!process.env.VENTO_LOGS) for (const k of ['log', 'warn', 'error']) { const o
     chk('2. El dueño sí puede (como antes)', d1.st === 200 && d2.st === 200, { d1, d2 });
     const p1 = await rpc('canal_leer', { p_canales: ['prueba1234'], p_desde: 0 }, null);
     chk('3. canal_leer (QR, música) sigue abierta sin sesión', p1.st === 200, p1);
+    const sinRuta = await sb.sql("select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace join pg_language l on l.oid = p.prolang where n.nspname = 'public' and l.lanname in ('plpgsql', 'sql') and (p.proconfig is null or not exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%'))");
+    chk('4. Ninguna función de ORDEVA queda sin search_path fijo (asesor de seguridad de Supabase)', sinRuta.length === 0, sinRuta.map(x => x.proname));
   } catch (e) { mal++; console.log('❌ excepción: ' + (e && e.stack || e)); }
   await sb.cerrar().catch(() => {});
   console.log('RESULTADO', ok, 'bien', mal, 'mal'); process.exit(mal ? 1 : 0);
