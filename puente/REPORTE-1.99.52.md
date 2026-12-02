@@ -420,3 +420,7 @@ de $1.400 a distinta hora) siguen sonando los dos.
 - «Se dañó o se regó» no vuelve al inventario. Cancelar un pedido aceptado sigue restando lo que ese pedido agregó, sin clave.
 - Registro en la auditoría («producto quitado», con motivo y 🔑) → también llega a «📜 Actividad del equipo». El jefe ve «🗑️ Productos quitados hoy» en Ajustes → Negocio y una línea en el cierre de caja.
 - Prueba nueva `quitarseguro207` (13 bien; sin el módulo falla). Pasan mesa 51, cuentas 43, mesapersonas 22, cuentacliente 57, vozcomandos 109, vozundo, microfono 68, productomesa 7, voz1ra 7, equipoactividad 32, cajaextra 14, cajapro 56, diseno199 50, apariencias 16, modulos 13, micencuenta206 6, mesacomoda 16, mesarepetida 12, sincmesas 24.
+
+## 2.0.9 — La cuenta ya no repite el mismo valor 4 veces (diseño)
+- Sin abonos ni deuda, la cuenta mostraba el mismo valor en Total, Consumo, Saldo pendiente y «Cobrar». Ahora Consumo, Pagado y Saldo pendiente se esconden en ese caso (quedan Total y Cobrar); con un abono vuelven, porque ahí sí dicen algo distinto. Solo en la cuenta de la mesa (la de cada persona queda igual).
+- Prueba nueva `resumencuenta209` (3 bien; falla sin el cambio). Pasan mesa 51, cuentas 43, mesapersonas 22, cuentacliente 57, mesacomoda 16, diseno199 50, apariencias 16, pagocuenta1948 8, quitarseguro207 13, micencuenta206 6, qrcuenta 12, cuentatamano1979 4.

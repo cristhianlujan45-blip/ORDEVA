@@ -433,6 +433,10 @@ function renderModalItems(){
   balanceEl.textContent = fmt(balance);
   balanceEl.classList.toggle('balance-zero', balance === 0 && total > 0);
   balanceEl.classList.toggle('balance-pending', balance > 0);
+  // 2.0.9: sin abonos ni deuda, Consumo / Pagado / Saldo pendiente repetían el Total (el mismo valor 4 veces con «Cobrar»):
+  // se esconden. Con un abono vuelven, porque ahí sí dicen algo distinto.
+  { const sinPagos = !(paid > 0) && !(debt > 0);
+    [document.getElementById('modalConsumo'), document.getElementById('modalPagado'), balanceEl].forEach(x => { const r = x && x.closest('.total-row'); if(r) r.hidden = sinPagos; }); }
   document.getElementById('chargeBtn').disabled = !(t.items && t.items.length);
   // Estado en el encabezado y total justo debajo de los productos.
   const unidades = (t.items || []).reduce((s, it) => s + (Number(it.qty) || 0), 0);
