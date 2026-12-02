@@ -405,3 +405,7 @@ de $1.400 a distinta hora) siguen sonando los dos.
 ## 2.0.5 — Asesores de Supabase: search_path fijo y una regla más rápida (servidor)
 - 16 funciones de ayuda (ninguna SECURITY DEFINER) quedaban sin search_path fijo: ahora `public, extensions` (migración 20261210000000). La prueba del servidor `funcionesanon` 4 revisa que no quede ninguna (falla sin la migración).
 - La regla «pagos_ver» llamaba auth.uid() por cada fila; ahora (select auth.uid()), una vez por consulta. Mismo permiso (prueba `pagosprivados`: 42 bien).
+
+## 2.0.6 — El micrófono ya no tapa el saldo de la cuenta (diseño)
+- Con una cuenta abierta, el micrófono flotante tapaba «SALDO PENDIENTE $…». Ahora el micrófono queda dentro de la casilla «Buscar producto…», al lado del lector de códigos (mismo tamaño, se pone rojo mientras escucha) y el flotante se esconde. Al cerrar la cuenta vuelve el flotante. Solo aparece si el micrófono está prendido en ese equipo.
+- Prueba nueva `micencuenta206` (6 bien; falla sin el cambio). Pasan también mesa 51, cuentas 43, mesapersonas 22, cuentacliente 57, apariencias 16, modulos 13, nombrecuenta202 5, microfono 68, voz1ra 7, vozcomandos 109, mesacomoda 16, productomesa 7.
