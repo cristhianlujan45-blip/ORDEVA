@@ -992,7 +992,7 @@ function pedidoCambiar(id,estado){
   // Revisión goldfish: en el camino sin cocina, «aceptado» es 'listo': cancelarlo también descuenta lo que entró a la cuenta.
   if(estado==='cancelado'&&p.aplicado&&['recibido','preparacion','nuevo'].concat(pedidosSimple()?['listo']:[]).includes(p.estado)){
     const its=p.items.filter(i=>i.ok).map(i=>({productText:i.name,qty:i.qty}));
-    if(its.length)try{sinSonidoPos(()=>applyVoiceItems(p.mesa,its,'subtract'));}catch(e){}
+    if(its.length){window.__sinPuerta=true;try{sinSonidoPos(()=>applyVoiceItems(p.mesa,its,'subtract'));}catch(e){}finally{window.__sinPuerta=false;}}   // 2.0.8: cancelar un pedido quita lo que ese pedido agregó (sin clave)
     p.aplicado=false;try{renderMesas();}catch(e){}
   }
   // 1.99.90: aceptar un pedido que esperaba («nuevo»): si hay nube, se reclama primero en el servidor. Solo el primer equipo

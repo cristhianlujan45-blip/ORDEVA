@@ -778,7 +778,9 @@ function handleVoiceTranscriptLocal(rawText){
     speakVoice('¿Para cuál mesa es el pedido?');
     return;
   }
-  const { added, notFound } = applyVoiceItems(tableId, items, mode);
+  const { added, notFound, porAutorizar } = applyVoiceItems(tableId, items, mode);
+  // 2.0.8: lo que ya estaba en la cuenta no se quita por voz sin confirmar (jefe) o sin la clave del dueño (equipo).
+  if(porAutorizar && porAutorizar.length && !added.length){ const q = 'Para quitar ' + porAutorizar.map(x => x.n + ' ' + x.name).join(', ') + ' de ' + tableLabel(tableId) + ', confirma en la pantalla.'; showToast('🔑 ' + q); speakVoice(q); }
   if(added.length){
     let msg;
     if(mode === 'set'){
