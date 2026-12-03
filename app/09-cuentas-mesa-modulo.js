@@ -2173,7 +2173,10 @@ function mqVigilarEquipo(){
   if(!mqOtro()||Date.now()-mqDesde<5*6e4||document.hidden||window.__ventoAlFrente===false)return;
   if(typeof musicaOn==='function'&&!musicaOn())return;
   const mudo=Date.now()-(mqVisto||mqDesde);   // si nunca dio señales desde que se abrió aquí, se cuenta desde entonces
-  if(mudo>5*6e4&&Date.now()-mqAvisoMudo>30*6e4){mqAvisoMudo=Date.now();try{localStorage.setItem('vito_mq_aviso_mudo',String(mqAvisoMudo));}catch(e){}try{showToast('🎶 «'+mqNombre()+'» (el equipo de la música) no da señales hace '+Math.round(mudo/6e4)+' min. Si se apagó, en Música toca «🎶 Que suene aquí».',10000);}catch(e){}}
+  if(mudo>5*6e4&&Date.now()-mqAvisoMudo>30*6e4){mqAvisoMudo=Date.now();try{localStorage.setItem('vito_mq_aviso_mudo',String(mqAvisoMudo));}catch(e){}// 2.0.15: con un botón para que suene aquí de una (antes era un mensajito que mandaba a buscar el botón en Música).
+    const esperan=cola().filter(x=>!x.done&&x.mesa>0).length;
+    try{showConfirm({icon:'🎶',title:'La música no está sonando',message:'«'+mqNombre()+'» (el equipo de la música) no da señales hace '+Math.round(mudo/6e4)+' min'+(esperan?' y hay '+esperan+(esperan===1?' canción de las mesas esperando':' canciones de las mesas esperando'):'')+'. ¿La pongo a sonar en este equipo?',confirmText:'🎶 Que suene aquí',cancelText:'Ahora no'}).then(ok=>{if(ok)mqElegir(true);});}catch(e){}
+  }
 }
 function mqEscuchar(){
   const c=mqCfg()?mqCanal():'';
@@ -2266,6 +2269,20 @@ function mqElegir(si){
     showToast('🎶 Listo: la música suena SOLO en este equipo. En tus otros equipos ves la cola y lo que pongas allá suena aquí.',8000);}
   else{data.musicaEquipo=null;saveData();showToast('🎶 Listo: cada equipo pone su música por su cuenta (como antes).',6000);}
   mqRevisar();mqPublicarEstado(true);try{mzAutoPintar();renderMusica();}catch(e){}
+}
+/* 📺 2.0.15: conectar un TV (Chromecast, YouTube del TV con código o el TV del wifi) en ESTE equipo lo vuelve el equipo de
+   la música. Antes, si la música estaba elegida en otro equipo (por ejemplo un celular apagado), el TV quedaba conectado
+   pero mudo: las canciones del QR se iban al otro equipo y este ni las buscaba en YouTube. Quien conecta el TV quiere que
+   la música salga por ese TV desde aquí. */
+function mqTomarPorTV(tv){
+  if(typeof data==='undefined'||!data||!mqOtro())return false;
+  const antes=mqNombre();
+  data.musicaEquipo={id:mqEq(),nombre:mqNombreEquipo(),at:Date.now()};mqCanal();saveData();
+  mqEra=false;mqVisto=0;mqRevisar();mqPublicarEstado(true);
+  try{cola().forEach(x=>{if(!x.vid&&!x.done)ytAgregar(x.id);});}catch(e){}
+  try{renderMusica();}catch(e){}
+  showToast('🎶 La música de las mesas ahora sale de este equipo hacia «'+String(tv||'el TV').slice(0,40)+'» (antes estaba en «'+antes+'»).',9000);
+  return true;
 }
 function mqPintar(){
   const t=$('mqTxt'),b1=$('mqYo'),b2=$('mqLibre');if(!t)return;
@@ -3175,7 +3192,7 @@ function ypMiniPintar(){
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-yp-abrir]');if(b){e.preventDefault();ypAbrir();}});
 window.vitoPanel={abrir:ypAbrir,cerrar:ypCerrar,agregar:ypAgregar,abierto:()=>ypAbierto};
-window.vitoMod = { mzOrdenParaSonar: () => mzOrdenParaSonar(), republicarMesas: () => { Object.keys(pubHash).forEach(k => { if(pubHash[k] !== undefined) pubHash[k] = '-'; }); try{ publicarCuentas(); }catch(e){} }, mzMax, yRenovarServidor, linkMesa, mCfg, mUrl, prepUrl: () => { try{ return prepUrl(); }catch(e){ return ''; } }, prepPublicar: f => { try{ prepPublicar(f); }catch(e){} }, mVistos, mPublicar, reconectarPedidos: () => { try{conectar();}catch(e){} }, qCanales, qProbarPedidos, tvOn, tvUrl, LS, SS, qCfg, yCfg, yTok, yConectar, cola, ordenJusto, mzEmpezo, mzTermino, mzProgreso, yLista, ytAgregar, ySearch, yGet, AUTO, renderMusica, esperarYT: () => cadena, yFuente: () => yFuente, ytDur, ytPosicionSiguiente, ytTanda: () => ytTanda, procesar, notifPedidos, notifMusica, agregarCancion, mzAprobar };
+window.vitoMod = { mqTomarPorTV, mqOtro: () => mqOtro(), mqSoy: () => mqSoy(), mzOrdenParaSonar: () => mzOrdenParaSonar(), republicarMesas: () => { Object.keys(pubHash).forEach(k => { if(pubHash[k] !== undefined) pubHash[k] = '-'; }); try{ publicarCuentas(); }catch(e){} }, mzMax, yRenovarServidor, linkMesa, mCfg, mUrl, prepUrl: () => { try{ return prepUrl(); }catch(e){ return ''; } }, prepPublicar: f => { try{ prepPublicar(f); }catch(e){} }, mVistos, mPublicar, reconectarPedidos: () => { try{conectar();}catch(e){} }, qCanales, qProbarPedidos, tvOn, tvUrl, LS, SS, qCfg, yCfg, yTok, yConectar, cola, ordenJusto, mzEmpezo, mzTermino, mzProgreso, yLista, ytAgregar, ySearch, yGet, AUTO, renderMusica, esperarYT: () => cadena, yFuente: () => yFuente, ytDur, ytPosicionSiguiente, ytTanda: () => ytTanda, procesar, notifPedidos, notifMusica, agregarCancion, mzAprobar };
 // 🔄 1.95.1: la cuenta en vivo sale a TODOS los códigos conocidos de la mesa (los de este equipo, los QR fijados y los que
 // compartieron los demás equipos en data.qrCodigos). Antes salía solo al código de este equipo: si el QR pegado en la mesa
 // lo imprimió otro celular, el cliente nunca veía su cuenta.

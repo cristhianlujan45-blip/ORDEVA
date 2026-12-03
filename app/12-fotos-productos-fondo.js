@@ -730,6 +730,7 @@ function ccConectado(ses){
   if(!ses || ses === ccSes) return;
   ccSes = ses; ccRespaldo = false;
   const nombre = ses.getCastDevice ? ses.getCastDevice().friendlyName : 'TV';
+  try{ const m = vm(); if(m.mqTomarPorTV) m.mqTomarPorTV(nombre); }catch(e){}   // 2.0.15: el Chromecast se conectó desde aquí → aquí suena
   let listo = false;
   ses.addMessageListener(MDX_NS, (ns, msg) => {
     let m; try{ m = typeof msg === 'string' ? JSON.parse(msg) : msg; }catch(e){ return; }
@@ -2202,6 +2203,8 @@ async function lngVigilar(){
    reloj empieza de cero. Antes se quedaba el reloj viejo: ORDEVA creía que el TV ya estaba sonando, solo
    «agregaba» a una cola que no existía y no sonaba nada. */
 function lngReloj0(motivo){
+  // 2.0.15: el TV se conectó desde este equipo → este equipo pone la música (si estaba en otro, ver app/09 mqTomarPorTV)
+  if(motivo !== 'desconectado'){ try{ const m = vm(); if(m.mqTomarPorTV) m.mqTomarPorTV(lngCfg().nombre || String(motivo).replace(/^.*«|».*$/g, '')); }catch(e){} }
   try{
     const m = vm(), l = m.cola ? m.cola() : []; let n = 0;
     l.forEach(x => {
