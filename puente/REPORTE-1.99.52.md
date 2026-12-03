@@ -457,3 +457,17 @@ de $1.400 a distinta hora) siguen sonando los dos.
 - También: la prueba nocturna `adminsub` fallaba desde el cambio de proyecto de la nube (1-dic); ahora lee la dirección
   de `nube/config.js`.
 - Prueba nueva: `avisoclave214` (7).
+
+## 2.0.15 — Música: el TV conectado ya no queda mudo (auditoría de YouTube y Chromecast)
+Pedido del dueño (3-dic): «la gente pone la música por el QR pero no suena; YouTube no se conecta al Chromecast».
+- Revisado en vivo: el servidor recibe y entrega los pedidos de canciones del QR (canal_publicar/canal_leer, proyecto
+  nuevo), la búsqueda de canciones del QR funciona y el puente del YouTube del TV (vento-ia/lounge) llega a YouTube y deja
+  pasar a la app (CORS). El problema no estaba en el servidor.
+- Diagnóstico de errores (nube): el Samsung avisó 6 veces el 1-dic «El equipo que pone la música no responde».
+- Causa: con «🎶 Equipo que pone la música» apuntando a OTRO equipo (apagado), el celular donde se conecta el TV no le
+  mandaba nada: las canciones del QR se iban al otro equipo y este ni las buscaba en YouTube.
+- Arreglo: conectar un TV desde un equipo (Chromecast, TV del wifi o código del TV) lo vuelve el equipo de la música
+  (`mqTomarPorTV`, app/09; llamado desde `lngReloj0` y `ccConectado`, app/12), con un aviso que lo dice.
+- El aviso «el equipo de la música no da señales» ahora trae el botón «🎶 Que suene aquí» (antes mandaba a buscarlo).
+- Prueba nueva: `musicatv215` (5; falla sin el arreglo). `musicaautoplay` actualizada al aviso con botón. 35 pruebas de
+  música pasan.
