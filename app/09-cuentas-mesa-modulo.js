@@ -619,10 +619,11 @@ function procesarPrep(txt){
     const ant=pedidosLista().find(x=>x.id===String(o.id));
     if(o.e==='cancelado'&&ant&&ant.estado!=='cancelado'){
       const det=tableLabel(ant.mesa)+': '+ant.items.map(i=>i.qty+' '+i.name).join(', ').slice(0,160);
-      try{window.ventoAuditar&&window.ventoAuditar('pedido cancelado desde '+prepNombre(),det);}catch(e){}
+      // 2.0.13: si estaba en la cuenta, lo anota ventoQuitar.cancelado (con valor y en «quitados hoy»)
+      if(!(window.ventoQuitar&&window.ventoQuitar.quitaDeCuenta&&window.ventoQuitar.quitaDeCuenta(ant))){try{window.ventoAuditar&&window.ventoAuditar('pedido cancelado desde '+prepNombre(),det);}catch(e){}}
       try{showToast('✕ '+prepNombre()+' canceló el pedido de '+det,8000);}catch(e){}
     }
-    pedidoCambiar(String(o.id),o.e);try{renderCocina();}catch(e){}
+    window.__desdePrep=o.e==='cancelado'?prepNombre():'';try{pedidoCambiar(String(o.id),o.e);}finally{window.__desdePrep='';}try{renderCocina();}catch(e){}
   }
 }
 function iniPrep(){
@@ -927,7 +928,7 @@ function pedidoAplicar(p){
   conOp.forEach(([x,q])=>{try{window.ventoOpciones.agregar(p.mesa,x.product,x.opc,q,true);}catch(e){}});
   // Pedidos del QR: no suenan aquí (ya tienen su timbre y su aviso; si llegan muchos no se llena de «tún»).
   if(its.length||conOp.length){const r=its.length?sinSonidoPos(()=>applyVoiceItems(p.mesa,its,'add')):{added:[]};p.agregados=r.added.map(a=>a.qty+' '+a.name).concat(conOp.map(([x,q])=>q+' '+x.product.name+(x.opc.txt?' ('+x.opc.txt+')':'')));}
-  p.aplicado=true;
+  p.aplicado=true;p.aplicadoEn=Date.now();
   // 🖨️ 1.82.2: con la comanda impresa prendida, el pedido del QR sale solo en la cocina y en la barra (solo en el equipo que
   // lo pone en la cuenta: no sale repetido en los demás).
   try{const its0=(p.items||[]).filter(i=>i.ok!==false);if(its0.length&&window.ventoEquipos&&window.ventoEquipos.imprimirComanda)window.ventoEquipos.imprimirComanda({mesa:tableLabel(p.mesa),quien:'QR'+(p.nombre?' · '+p.nombre:''),items:its0.map(i=>({name:i.name,qty:i.qty})),nota:p.nota||''});}catch(e){}
@@ -993,6 +994,7 @@ function pedidoCambiar(id,estado){
   if(estado==='cancelado'&&p.aplicado&&['recibido','preparacion','nuevo'].concat(pedidosSimple()?['listo']:[]).includes(p.estado)){
     const its=p.items.filter(i=>i.ok).map(i=>({productText:i.name,qty:i.qty}));
     if(its.length){window.__sinPuerta=true;try{sinSonidoPos(()=>applyVoiceItems(p.mesa,its,'subtract'));}catch(e){}finally{window.__sinPuerta=false;}}   // 2.0.8: cancelar un pedido quita lo que ese pedido agregó (sin clave)
+    try{window.ventoQuitar&&window.ventoQuitar.cancelado&&window.ventoQuitar.cancelado(p,window.__desdePrep||'');}catch(e){}   // 2.0.13: queda en la auditoría y en «quitados hoy»
     p.aplicado=false;try{renderMesas();}catch(e){}
   }
   // 1.99.90: aceptar un pedido que esperaba («nuevo»): si hay nube, se reclama primero en el servidor. Solo el primer equipo

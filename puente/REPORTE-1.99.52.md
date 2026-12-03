@@ -438,3 +438,13 @@ de $1.400 a distinta hora) siguen sonando los dos.
 ## 2.0.12 — Borrar un abono ya registrado tampoco es de un toque (seguridad)
 - La ✕ de un abono en «Pagos registrados» (de la mesa y de cada persona) lo borraba de un toque, sin preguntar y sin rastro. Ahora pide confirmar («¿Borrar el abono de $5.000 (efectivo)?»). Si es del equipo y el abono tiene más de 2 minutos, además la clave del dueño (sin clave puesta, no puede). Lo de hace menos de 2 min (un error al momento) solo confirma. Queda en la auditoría («abono borrado», y «intento de borrar abono sin clave») → también en «📜 Actividad del equipo».
 - Prueba nueva `abonoseguro212` (6 bien; falla sin el cambio). Pasan quitarseguro207 13, facturasorden 21, nombres1938 4, sobrepago1950 8, tableta1932 16, mesa 51, cuentas 43, cuentacliente 57, mesapersonas 22, pagocuenta1948 8, daviplatacobro 28, equipoactividad 32, flujocompleto 88, resumencuenta209 4.
+
+## 2.0.13 — Cancelar un pedido que ya estaba en la cuenta pide la clave al equipo (seguridad)
+- Antes: cancelar un pedido ya aceptado (cocina, campana o tienda) le quitaba esos productos a la mesa sin clave: era una
+  forma de saltarse la protección del «−» (2.0.8).
+- Ahora (`ventoQuitar.pedirCancelar`, app/31): si el pedido entró a la cuenta hace más de 2 min, el equipo necesita la clave
+  del dueño; sin clave puesta no puede (queda el intento en la auditoría). El dueño/administrador solo confirma, como antes.
+  Un pedido sin aceptar (no estaba en la cuenta) se rechaza sin clave.
+- Todo pedido cancelado que se descontó queda en la auditoría («pedido cancelado», con valor) y en «🗑️ Productos quitados hoy».
+  La cancelación desde la pantalla de preparación (link) no puede pedir clave: queda anotada con «desde <pantalla>».
+- Prueba nueva: `cancelarseguro213` (7).

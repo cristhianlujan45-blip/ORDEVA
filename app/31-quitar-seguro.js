@@ -138,10 +138,55 @@
     });
   }
 
+  // 2.0.13: cancelar un pedido que YA entró a la cuenta le quita esos productos a la mesa. Si entró hace más de 2 min, el
+  // equipo necesita la clave del dueño (sin clave puesta, no se puede). Lo cancelado queda en la auditoría y en «quitados hoy».
+  let cancel = null;   // { id, como } de la última autorización para cancelar
+  function cuandoEntro(p){
+    if(+p.aplicadoEn) return +p.aplicadoEn;
+    const h = (Array.isArray(p.hist) ? p.hist : []).find(x => x && x.e !== 'nuevo');
+    return +(h && h.at) || +p.recibidoEn || +p.at || 0;
+  }
+  function quitaDeCuenta(p){
+    if(!p || !p.aplicado || p.anula) return false;
+    const st = ['recibido', 'preparacion', 'nuevo'];
+    try{ if(window.vitoPedidos && window.vitoPedidos.simple()) st.push('listo'); }catch(x){}
+    return st.includes(p.estado);
+  }
+  const itemsTxt = p => (p.items || []).filter(i => i && i.ok !== false).map(i => i.qty + ' ' + i.name).join(', ').slice(0, 160);
+  async function pedirCancelar(p){
+    cancel = null;
+    if(!quitaDeCuenta(p)) return true;
+    const esJefe = jefe(), reciente = Date.now() - cuandoEntro(p) < MARGEN_MS;
+    if(esJefe || reciente){ cancel = { id: p.id, como: esJefe ? 'jefe' : 'margen' }; return true; }
+    const que = 'cancelar el pedido de ' + mesaNom(p.mesa) + ' (' + itemsTxt(p) + ')';
+    if(!hayClave()){
+      toast('🔑 Para cancelar un pedido que ya está en la cuenta pídele al dueño que lo cancele, o que ponga su clave de autorización en Ajustes → Negocio → Permisos del equipo.', 8000);
+      try{ window.ventoAuditar && window.ventoAuditar('intento de cancelar pedido sin clave', mesaNom(p.mesa) + ': ' + itemsTxt(p), [p.mesa]); }catch(x){}
+      return false;
+    }
+    const A = window.ventoVentaFix && window.ventoVentaFix.autorizar;
+    const r = A ? await A(que) : null; if(!r) return false;
+    cancel = { id: p.id, como: 'clave' }; return true;
+  }
+  // Lo llama app/09 después de descontar el pedido de la cuenta.
+  function cancelado(p, desde){
+    const c = cancel && cancel.id === p.id ? cancel.como : ''; cancel = null;
+    if(c === 'margen') return;
+    let valor = 0, cant = 0;
+    (p.items || []).filter(i => i && i.ok !== false).forEach(i => {
+      const q = +i.qty || 0; cant += q;
+      try{ const pr = (data.products || []).find(x => x && String(x.name).toLowerCase() === String(i.name).toLowerCase()); if(pr) valor += q * (+pr.price || 0); }catch(x){}
+    });
+    const como = c || (desde ? 'pantalla' : 'otro');
+    const comoTxt = como === 'clave' ? ' · 🔑 autorizado con la clave' : desde ? ' · desde ' + desde : '';
+    try{ window.ventoAuditar && window.ventoAuditar('pedido cancelado', mesaNom(p.mesa) + ': ' + itemsTxt(p) + (valor ? ' · ' + plata(valor) : '') + comoTxt, [p.mesa],
+      { quitado: { prod: itemsTxt(p), titulo: '✕ Pedido cancelado: ' + itemsTxt(p), cant, valor, motivo: 'cancelado', motivoTxt: desde ? 'Cancelado desde ' + desde : '', como, mesa: mesaNom(p.mesa) } }); }catch(x){}
+  }
+
   function quitadosHoy(){
     if(typeof data === 'undefined' || !data || !Array.isArray(data.auditoria)) return [];
     const d0 = new Date(); d0.setHours(0, 0, 0, 0);
-    return data.auditoria.filter(x => x && x.accion === 'producto quitado' && x.quitado && +x.t >= d0.getTime())
+    return data.auditoria.filter(x => x && (x.accion === 'producto quitado' || x.accion === 'pedido cancelado') && x.quitado && +x.t >= d0.getTime())
       .map(x => Object.assign({ t: +x.t, usuario: x.usuario }, x.quitado)).sort((a, b) => b.t - a.t);
   }
 
@@ -165,7 +210,7 @@
     const L = quitadosHoy();
     const hora = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
     ventana('<h2 style="margin:0 0 8px">🗑️ Productos quitados hoy</h2>' + (L.length ? '<div id="quitadosLista" style="display:flex;flex-direction:column;gap:8px">' + L.map(x =>
-      '<div style="border:1px solid var(--line);border-radius:12px;padding:8px 10px"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + e(x.cant + ' × ' + x.prod) + '</b><b>' + e(plata(x.valor)) + '</b></div>' +
+      '<div style="border:1px solid var(--line);border-radius:12px;padding:8px 10px"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + e(x.titulo || (x.cant + ' × ' + x.prod)) + '</b><b>' + e(plata(x.valor)) + '</b></div>' +
       '<div style="font-size:13px;opacity:.85">' + e(hora(x.t) + ' · ' + (x.mesa || '') + ' · ' + (x.usuario || '—')) + (x.como === 'clave' ? ' · 🔑' : '') + '</div>' +
       (x.motivoTxt ? '<div style="font-size:13px">' + e(x.motivoTxt) + '</div>' : '') + '</div>').join('') + '</div>' : '<p>Nada por ahora.</p>') +
       '<div class="modal-actions"><button type="button" class="btn-primary" id="quitadosCerrar">Cerrar</button></div>', (ov, cerrar) => { ov.querySelector('#quitadosCerrar').onclick = cerrar; });
@@ -188,5 +233,5 @@
   setInterval(() => { try{ pintar(); }catch(x){} }, 2000);
   document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('nav button[data-view], .more-tile[data-go]'); if(b) setTimeout(() => { try{ pintar(); }catch(x){} }, 80); }, true);
 
-  window.ventoQuitar = { pedir, pedirAbono, hecho, libres, quitadosHoy, pintar, MARGEN_MS, VENTANA_MS, _olvidar: () => { aut = null; } };
+  window.ventoQuitar = { pedir, pedirAbono, pedirCancelar, cancelado, quitaDeCuenta, hecho, libres, quitadosHoy, pintar, MARGEN_MS, VENTANA_MS, _olvidar: () => { aut = null; } };
 })();
