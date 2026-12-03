@@ -487,10 +487,14 @@ function renderPayments(){
     container.appendChild(row);
   });
   container.querySelectorAll('.li-remove').forEach(btn=>{
-    btn.addEventListener('click', ()=>{
+    btn.addEventListener('click', async ()=>{
       const idx = parseInt(btn.dataset.idx,10);
-      delReceipt(t.payments[idx] && t.payments[idx].receiptId);
-      t.payments.splice(idx,1);
+      const pago = t.payments[idx]; if(!pago) return;
+      // 2.0.12: borrar un abono pide confirmar (y al equipo, la clave del dueño si tiene más de 2 min): app/31.
+      if(window.ventoQuitar && window.ventoQuitar.pedirAbono && !(await window.ventoQuitar.pedirAbono({ mesa: currentTable, pago }))) return;
+      const i = t.payments.indexOf(pago); if(i < 0) return;
+      delReceipt(pago.receiptId);
+      t.payments.splice(i,1);
       saveData();
       renderModalItems();
       try{ renderPeople(); }catch(e){}
@@ -1098,10 +1102,14 @@ function renderPersonModalPayments(){
     container.appendChild(row);
   });
   container.querySelectorAll('.li-remove').forEach(btn=>{
-    btn.addEventListener('click', ()=>{
+    btn.addEventListener('click', async ()=>{
       const idx = parseInt(btn.dataset.idx,10);
-      delReceipt(t.payments[idx] && t.payments[idx].receiptId);
-      t.payments.splice(idx,1);
+      const pago = t.payments[idx]; if(!pago) return;
+      // 2.0.12: borrar un abono pide confirmar (y al equipo, la clave del dueño si tiene más de 2 min): app/31.
+      if(window.ventoQuitar && window.ventoQuitar.pedirAbono && !(await window.ventoQuitar.pedirAbono({ mesa: currentTable, pago }))) return;
+      const i = t.payments.indexOf(pago); if(i < 0) return;
+      delReceipt(pago.receiptId);
+      t.payments.splice(i,1);
       saveData();
       renderPersonModalItems();
     });

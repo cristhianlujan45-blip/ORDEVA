@@ -107,6 +107,37 @@
       { quitado: { prod: String(item.name || ''), cant, valor, motivo: r.motivo || '', motivoTxt: r.motivoTxt || '', como: comoTxt ? 'clave' : r.como, mesa: mesaNom(o.mesa) } }); }catch(x){}
   }
 
+  // 2.0.12: borrar un ABONO ya registrado (la ✕ en «Pagos registrados»). Confirma siempre; si es del equipo y el abono tiene
+  // más de 2 min, además la clave del dueño (sin clave puesta, no se puede). Queda en la auditoría («abono borrado»).
+  function pedirAbono(o){
+    const pago = o && o.pago, mesa = o && o.mesa; if(!pago) return Promise.resolve(false);
+    const reciente = +pago.at && Date.now() - +pago.at < MARGEN_MS, esJefe = jefe(), conClave = !esJefe && !reciente;
+    const metodo = { efectivo: 'efectivo', transferencia: 'transferencia', debe: 'quedó debiendo' }[pago.method] || pago.method || '';
+    const que = 'el abono de ' + plata(pago.amount) + (metodo ? ' (' + metodo + ')' : '');
+    if(conClave && !hayClave()){
+      toast('🔑 Para borrar un abono pídele al dueño que lo borre, o que ponga su clave de autorización en Ajustes → Negocio → Permisos del equipo.', 8000);
+      try{ window.ventoAuditar && window.ventoAuditar('intento de borrar abono sin clave', mesaNom(mesa) + ': ' + que, [mesa]); }catch(x){}
+      return Promise.resolve(false);
+    }
+    return new Promise(res => {
+      let listo = false; const fin = v => { if(listo) return; listo = true; res(v); };
+      ventana('<h2 style="margin:0 0 6px">💵 ¿Borrar ' + e(que) + '?</h2><p style="margin:0 0 10px;font-size:14px;line-height:1.45">' + e(mesaNom(mesa)) +
+        (pago.note ? ' · ' + e(pago.note) : '') + '. El saldo de la cuenta vuelve a subir.' + (conClave ? ' Se necesita la clave del dueño.' : '') + '</p>' +
+        '<div class="modal-actions"><button type="button" class="btn-ghost" id="vaNo">Cancelar</button><button type="button" class="btn-primary" id="vaSi" style="background:var(--brick, #b91c1c)">' + (conClave ? '🔑 Pedir la clave' : 'Sí, borrar') + '</button></div>',
+      (ov, cerrar) => {
+        ov.querySelector('#vaNo').onclick = () => { cerrar(); fin(false); };
+        ov.onclick = ev => { if(ev.target === ov){ cerrar(); fin(false); } };
+        ov.querySelector('#vaSi').onclick = async () => {
+          cerrar();
+          let como = esJefe ? 'jefe' : 'equipo';
+          if(conClave){ const A = window.ventoVentaFix && window.ventoVentaFix.autorizar; const r = A ? await A('borrar ' + que + ' de ' + mesaNom(mesa)) : null; if(!r) return fin(false); como = 'clave'; }
+          try{ window.ventoAuditar && window.ventoAuditar('abono borrado', mesaNom(mesa) + ': ' + que + (pago.note ? ' · ' + pago.note : '') + (como === 'clave' ? ' · 🔑 autorizado con la clave' : ''), [mesa]); }catch(x){}
+          fin(true);
+        };
+      });
+    });
+  }
+
   function quitadosHoy(){
     if(typeof data === 'undefined' || !data || !Array.isArray(data.auditoria)) return [];
     const d0 = new Date(); d0.setHours(0, 0, 0, 0);
@@ -157,5 +188,5 @@
   setInterval(() => { try{ pintar(); }catch(x){} }, 2000);
   document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('nav button[data-view], .more-tile[data-go]'); if(b) setTimeout(() => { try{ pintar(); }catch(x){} }, 80); }, true);
 
-  window.ventoQuitar = { pedir, hecho, libres, quitadosHoy, pintar, MARGEN_MS, VENTANA_MS, _olvidar: () => { aut = null; } };
+  window.ventoQuitar = { pedir, pedirAbono, hecho, libres, quitadosHoy, pintar, MARGEN_MS, VENTANA_MS, _olvidar: () => { aut = null; } };
 })();
