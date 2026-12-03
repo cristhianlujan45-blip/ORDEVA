@@ -21,7 +21,7 @@ const BASE = process.env.VENTO_BASE || 'http://localhost:8765';
     chk('1. … y termina con Datos, Guía y Zona de riesgo', v.slice(-3).join() === 'datos,ayuda,peligro', v);
     chk('1. ORDEVA IA (que se agrega después) quedó cerca del final, no de primera', v.indexOf('laya') > v.indexOf('sonidos') && v.indexOf('laya') < v.indexOf('datos'), v);
     chk('1. Ninguna categoría se perdió ni se repitió', new Set(v).size === v.length && v.length >= 13, v);
-    v = await p.evaluate(() => [...document.querySelectorAll('#navMoreSheet .more-tile[data-go]')].map(x => x.dataset.go).slice(0, 8));
+    v = await p.evaluate(() => [...document.querySelectorAll('#navMoreSheet .more-tile[data-go]:not([hidden])')].map(x => x.dataset.go).slice(0, 8));
     chk('2. «Más»: Inicio, Historial, Estadísticas, Contabilidad, Libreta, Pagos, Carta, Música', v.join() === 'inicio,historial,estadisticas,contabilidad,libreta,pagos,carta,musica', v);
     v = await p.evaluate(() => ['contabilidad', 'libreta'].map(g => document.querySelector('#navMoreSheet .more-tile[data-go="' + g + '"] .more-ic').textContent));
     chk('2. Contabilidad (💰) ya no tiene el mismo ícono que Libreta (📒)', v[0] === '💰' && v[1] === '📒', v);
