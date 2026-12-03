@@ -448,3 +448,12 @@ de $1.400 a distinta hora) siguen sonando los dos.
 - Todo pedido cancelado que se descontó queda en la auditoría («pedido cancelado», con valor) y en «🗑️ Productos quitados hoy».
   La cancelación desde la pantalla de preparación (link) no puede pedir clave: queda anotada con «desde <pantalla>».
 - Prueba nueva: `cancelarseguro213` (7).
+
+## 2.0.14 — Aviso al dueño cuando su equipo no pudo quitar algo por falta de la clave
+- Si alguien del equipo intentó quitar un producto, borrar un abono o cancelar un pedido y no pudo porque el dueño todavía
+  no puso su clave de autorización, al dueño/administrador le sale un aviso «🔑 Tu equipo necesita tu clave» con lo que
+  pasó (hora, quién, qué) y un botón que lo lleva directo a Ajustes → Negocio, al campo de la clave.
+- Una vez por cada intento nuevo del día; «Después» lo cierra. El equipo no lo ve, y con la clave puesta no sale.
+- También: la prueba nocturna `adminsub` fallaba desde el cambio de proyecto de la nube (1-dic); ahora lee la dirección
+  de `nube/config.js`.
+- Prueba nueva: `avisoclave214` (7).
