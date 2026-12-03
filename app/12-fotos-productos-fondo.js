@@ -427,7 +427,7 @@ function castBuscarYTransmitir(){ transmitirTV(); }
 /* Entorno y estado de la transmisión. Chromecast / Google TV / Android TV se manejan más abajo
    (ccTransmitir): abren la app de YouTube del TV. Los Smart TV LG/Samsung sin Chromecast se
    conectan con «Vincular con código de TV» (sección YouTube del TV). */
-const MESORA_VERSION = '2026-12-03 · v2.0.15';
+const MESORA_VERSION = '2026-12-03 · v2.0.16';
 // Visible en Ajustes: así se puede confirmar de un vistazo si la app ya tomó la última versión.
 try{ const ve = document.getElementById('appVersionEl'); if(ve){   // «ORDEVA 1.99.2 · 14 nov 2026» (antes «versión v1.99.2 (2026-11-14)», con la «v» repetida y la fecha en formato técnico)
   const pz = MESORA_VERSION.split('·'), num = pz.pop().trim().replace(/^v/i, ''), f = (pz[0] || '').trim().split('-');
@@ -722,6 +722,7 @@ async function ccTransmitir(directo){
     // que sirve para TODOS los TV y TV Box que ve la app de YouTube.
     if(e === 'cancel' || (e && e.code === 'cancel')){ tvSinLista('¿Tu TV no salió en la lista? Esa lista solo trae aparatos con Chromecast. Conéctalo con el código del TV: en el TV abre YouTube → Configuración → «Vincular con código de TV» y escribe aquí los 12 números.'); return; }
     if(e === 'receiver_unavailable' || (e && e.code === 'receiver_unavailable')){ tvSinLista('No encontré TV en tu wifi. Revisa que el celular y el TV estén en el mismo wifi y el TV encendido. Si tu TV no tiene Chromecast, conéctalo con el código del TV (abajo).'); return; }
+    musicaReportar('Chromecast: no se pudo abrir YouTube (' + (e && e.code || e) + ')');
     showToast('⚠️ No se pudo abrir YouTube en el TV (' + (e && e.code || e) + ').', 7000); return;
   }
   ccConectado(ctx.getCurrentSession());
@@ -1197,6 +1198,7 @@ async function tvConectarAparato(tv){
 // Sin lista de aparatos: aviso corto (sin ventana) y se abre la opción del código del TV.
 function tvSinLista(msg){
   showToast('📺 ' + msg, 9000);
+  musicaReportar('TV sin conectar: ' + msg);
   const d = document.getElementById('tvOptCodigo'); if(d){ d.open = true; setTimeout(() => d.scrollIntoView({ block: 'start', behavior: 'smooth' }), 300); }
 }
 /* 1.65.1 · Con el celular bloqueado no llegaban ni pedidos ni pagos (en todos los celulares): los avisos del banco quedaban
@@ -2683,7 +2685,22 @@ function lngLog(txt){
   if(lng.log.length > LNG_LOG_MAX) lng.log = lng.log.slice(-LNG_LOG_MAX);
   const box = document.getElementById('lngLog');
   if(box){ box.textContent = lng.log.join('\n'); box.scrollTop = box.scrollHeight; }
+  if(/❌|⚠️/.test(txt)) musicaReportar('TV: ' + txt);
 }
+/* 2.0.16: «no conecta ni por código, ni por vincular, ni por el cast» y el celular no reportaba POR QUÉ. Cada paso que falla
+   al conectar el TV o Google se reporta a la nube (Diagnóstico de errores, tipo «musica») con los últimos pasos del registro
+   del TV, sin nombres: lo que va entre «» (nombres de mesas, TV o canciones) se quita. */
+const musicaSinNombres = t => String(t || '').replace(/«[^»]*»/g, '«…»').replace(/\b\d{3}[ -]?\d{3}[ -]?\d{3}[ -]?\d{3}\b/g, '###');
+function musicaReportar(msg){
+  try{
+    if(!window.ventoError) return;
+    const m = musicaSinNombres(msg).replace(/^\s+/, '').slice(0, 180);
+    const pasos = (lng.log || []).slice(-12).map(musicaSinNombres).join('\n').slice(-900);
+    const env = (() => { try{ const e = castEntorno(); return (e.bad ? 'malo: ' : '') + String(e.t || '').slice(0, 60); }catch(x){ return ''; } })();
+    window.ventoError('musica', m, { motivo: (window.VentoAndroid ? 'app ' : 'web ') + (lngHayPuente() ? 'con puente' : 'SIN puente') + ' · ' + env, pila: pasos }, 'musica|' + m.replace(/[\d:]+/g, '').slice(0, 70));
+  }catch(e){}
+}
+window.musicaReportar = musicaReportar;
 const lngEstadoNombre = v => v === true ? 'sonando' : v === false ? 'detenido' : 'no se sabe';
 /* Las canciones solo llegan al TV si antes se les encontró el video en YouTube. Aquí se ve con
    qué se busca (clave, tu cuenta o búsqueda libre), qué cuenta está conectada y, si hay

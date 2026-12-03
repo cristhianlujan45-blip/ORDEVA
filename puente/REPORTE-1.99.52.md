@@ -471,3 +471,20 @@ Pedido del dueño (3-dic): «la gente pone la música por el QR pero no suena; Y
 - El aviso «el equipo de la música no da señales» ahora trae el botón «🎶 Que suene aquí» (antes mandaba a buscarlo).
 - Prueba nueva: `musicatv215` (5; falla sin el arreglo). `musicaautoplay` actualizada al aviso con botón. 35 pruebas de
   música pasan.
+
+## 2.0.16 — Música: cada falla al conectar el TV, el Chromecast o Google queda reportada
+- «No conecta ni por código, ni por vincular, ni por el cast; no deja cambiar la cuenta de Google» (3-dic). Revisado desde
+  el servidor con un TV virtual: YouTube sí empareja, se vincula y recibe canciones; el canal del QR y la búsqueda funcionan.
+  La falla está en el equipo o el TV del negocio y no había forma de verla desde aquí.
+- Ahora cada paso que falla queda en el diagnóstico de errores con tipo `musica` (`musicaReportar`, app/12). Lleva los
+  últimos 12 pasos del registro del TV y el entorno (app/web, puente, navegador), sin nombres (lo que va entre «») ni el
+  código del TV. Se reportan:
+  - las ❌ y ⚠️ del registro del TV;
+  - «TV sin conectar»;
+  - cuando Chromecast no logra abrir YouTube;
+  - los errores de Google: al volver de Google, ventana bloqueada, error del servidor o respuesta que no corresponde.
+- Arreglo de paso: el regreso de Google se revisa al cargar la página, antes de que exista el reporte. Esos errores se
+  perdían; ahora el reporte espera un momento (`yReportar`, app/09).
+- Prueba nueva: `musicareporte216` (4; 2 fallan sin el arreglo).
+- Sin cambios de servidor. Se descartó que la cuenta de Google se hubiera vuelto ilegible con la mudanza: no hay
+  ninguna guardada (diagnóstico de integraciones). Sí quedaron ilegibles 2 claves propias de IA (Laya), pendiente de decisión.
