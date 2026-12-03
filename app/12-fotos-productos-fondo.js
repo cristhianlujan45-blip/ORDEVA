@@ -427,7 +427,7 @@ function castBuscarYTransmitir(){ transmitirTV(); }
 /* Entorno y estado de la transmisión. Chromecast / Google TV / Android TV se manejan más abajo
    (ccTransmitir): abren la app de YouTube del TV. Los Smart TV LG/Samsung sin Chromecast se
    conectan con «Vincular con código de TV» (sección YouTube del TV). */
-const MESORA_VERSION = '2026-12-03 · v2.0.16';
+const MESORA_VERSION = '2026-12-03 · v2.0.17';
 // Visible en Ajustes: así se puede confirmar de un vistazo si la app ya tomó la última versión.
 try{ const ve = document.getElementById('appVersionEl'); if(ve){   // «ORDEVA 1.99.2 · 14 nov 2026» (antes «versión v1.99.2 (2026-11-14)», con la «v» repetida y la fecha en formato técnico)
   const pz = MESORA_VERSION.split('·'), num = pz.pop().trim().replace(/^v/i, ''), f = (pz[0] || '').trim().split('-');
@@ -1944,9 +1944,21 @@ const LNG_ESTADOS = [-1, 0, 1, 2, 3, 5];
 // -1 (cambiando de canción) y los comerciales duran poco: si el TV se queda ahí con el MISMO video más de 15 s (-1) o
 // 3 min (comercial), ya no es una transición: se trata como quieto y ORDEVA lo recupera como siempre.
 const lngRaro = st => st === -1 || (st != null && !LNG_ESTADOS.includes(st));
+// 💎 2.0.17: el TV pasa comerciales = la cuenta abierta en la app de YouTube del TV no es Premium (ORDEVA no usa ninguna
+// cuenta para mandar al TV: el Premium es el de la cuenta del TV). Se le dice al dueño cómo cambiarla (una vez cada 2 h).
+function lngAvisoComercial(){
+  try{
+    const k = 'vito_tv_comercial', u = Number(localStorage.getItem(k) || 0);
+    if(Date.now() - u < 2 * 3600000) return;
+    localStorage.setItem(k, String(Date.now()));
+    lngLog('💎 el TV está pasando un comercial: la cuenta abierta en el YouTube del TV no tiene Premium');
+    showToast('💎 El TV está pasando comerciales: la cuenta abierta en el YouTube del TV no es Premium. En el TV: YouTube → tu foto (arriba) → «Cambiar de cuenta» → elige una cuenta Premium. ORDEVA sigue conectado igual.', 14000);
+  }catch(e){}
+}
 function lngRaroMarcar(){
   const st = lng.tvSt, k = (lng.tvVid || '') + '|' + st;
   if(!lngRaro(st)){ lng.raro = null; return; }
+  if(st !== -1) lngAvisoComercial();
   if(!lng.raro || lng.raro.k !== k) lng.raro = { k, t: Date.now() };
 }
 const lngRaroViejo = () => !!lng.raro && lngRaro(lng.tvSt) && Date.now() - lng.raro.t > (lng.tvSt === -1 ? 15000 : 180000);

@@ -1625,6 +1625,7 @@ function yEstado(){
   const e=$('ytEstado'),c=yCfg();
   const n=cola().filter(x=>!x.done&&!x.yt&&!x.vid).length,p=n?' ('+n+' canciones sin buscar)':'';
   if(e)e.textContent=(c.key?'🟢 Búsqueda lista (API key)':'⚪ Sin API key')+' · '+(yTok()?('🟢 Google conectado'+(c.srv&&ySrv()?' (se renueva sola 🔄)':'')+(c.who?' como «'+c.who+'» (el TV debe estar con esta misma cuenta)':'')+': se copian solas a tu lista de YouTube Music'):(c.cid?(c.on?'🟠 Google desconectado (la conexión dura 1 hora): toca «Reconectar» arriba o «Conectar con Google»':'🟠 Google desconectado: toca «Conectar con Google» para la lista de YouTube Music'):'⚪ Lista de YouTube Music sin configurar'))+p+'.';
+  const bc=$('ytConn');if(bc)bc.textContent=yTok()?'🔄 Cambiar de cuenta de Google':'Conectar con Google';   // 2.0.17
   const a=$('autoEstado');if(a)a.textContent=AUTO()?((c.key||yTok())?'🟢 Activo: suena solo y las nuevas entran solas.':'🟠 Falta la API key para buscar las canciones.'):'⚪ Apagado.';
 }
 async function yApi(path,opt){
@@ -1973,7 +1974,7 @@ function yConectarHora(aviso){
   const c=yCfg();
   const nonce=(window.VentoAndroid?'app':'')+Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');   // «app…»: Google vuelve al navegador y de ahí a la app
   yGuardaVuelta({nonce,cid:c.cid,redir:yRedir(),at:Date.now(),hora:true});
-  const q=new URLSearchParams({client_id:c.cid,redirect_uri:yRedir(),response_type:'token',scope:'https://www.googleapis.com/auth/youtube',include_granted_scopes:'true',state:'vento-yt.'+nonce});
+  const q=new URLSearchParams({client_id:c.cid,redirect_uri:yRedir(),response_type:'token',scope:'https://www.googleapis.com/auth/youtube',include_granted_scopes:'true',prompt:'select_account',state:'vento-yt.'+nonce});
   showToast(aviso||'Abriendo Google… elige tu cuenta y toca «Continuar». ORDEVA vuelve sola.',6000);
   setTimeout(()=>{location.href='https://accounts.google.com/o/oauth2/v2/auth?'+q.toString();},aviso?2500:300);
 }
@@ -1991,7 +1992,7 @@ async function yConectarConCodigo(silencio,listo){
   const nonce=(window.VentoAndroid?'app':'')+Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');   // «app…»: Google vuelve al navegador y de ahí a la app
   yGuardaVuelta({nonce,secret,cid:c.cid,redir:yRedir(),at:Date.now()});
   const q=new URLSearchParams({client_id:c.cid,redirect_uri:yRedir(),response_type:'code',scope:'https://www.googleapis.com/auth/youtube',
-    access_type:'offline',prompt:'consent',include_granted_scopes:'true',state:'vento-yt.'+nonce});
+    access_type:'offline',prompt:'select_account consent',include_granted_scopes:'true',state:'vento-yt.'+nonce});
   showToast('Abriendo Google… elige tu cuenta y toca «Continuar». ORDEVA vuelve sola.',6000);
   setTimeout(()=>{location.href='https://accounts.google.com/o/oauth2/v2/auth?'+q.toString();},300);
 }
@@ -2081,7 +2082,7 @@ function yConectar(silencio,cb){
     try{localStorage.setItem('vito_ytok',JSON.stringify({t:r.access_token,exp:Date.now()+(r.expires_in-120)*1000}));}catch(e){sessionStorage.setItem('vito_ytok',JSON.stringify({t:r.access_token,exp:Date.now()+(r.expires_in-120)*1000}));}
     const x=yCfg();x.on=true;SS('vito_yt',x);yEstado();yAvisoReconectar();await yQuien();yPendientes(yTC.silencio);listo();}});
   yTC.silencio=!!silencio;
-  yTC.requestAccessToken({prompt:silencio?'none':''});
+  yTC.requestAccessToken({prompt:silencio?'none':'select_account'});   // 2.0.17: siempre deja elegir la cuenta (Premium o la que sea)
 }
 function iniYT(){
   const c=yCfg();$('ytKey').value=c.key||'';$('ytCid').value=c.cid;$('ytPl').value=c.pl;

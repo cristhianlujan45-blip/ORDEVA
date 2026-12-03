@@ -488,3 +488,17 @@ Pedido del dueño (3-dic): «la gente pone la música por el QR pero no suena; Y
 - Prueba nueva: `musicareporte216` (4; 2 fallan sin el arreglo).
 - Sin cambios de servidor. Se descartó que la cuenta de Google se hubiera vuelto ilegible con la mudanza: no hay
   ninguna guardada (diagnóstico de integraciones). Sí quedaron ilegibles 2 claves propias de IA (Laya), pendiente de decisión.
+
+## 2.0.17 — Música: cualquier cuenta Premium, elegir la cuenta de Google y aviso de comerciales
+- «Que se conecte con cualquiera de mis cuentas Premium por el código del TV, que quede conectado y que se manden las
+  canciones» (3-dic).
+- Conectar por código del TV no usa ninguna cuenta: el TV pone las canciones con la cuenta abierta en su app de YouTube.
+  Cualquier cuenta Premium sirve. Ahora se explica en la pantalla (Música → código del TV).
+- Arreglo: «Conectar con Google» no dejaba cambiar de cuenta, porque Google entraba solo con la que estuviera abierta. Ahora
+  siempre pide elegir (`prompt=select_account`, en las 3 formas de conectar, app/09). Con Google conectado, el botón dice
+  «🔄 Cambiar de cuenta de Google».
+- Nuevo: si el TV pasa un comercial (estado de anuncio de YouTube), ORDEVA avisa que la cuenta del TV no es Premium y cómo
+  cambiarla en el TV. Avisa una vez cada 2 horas (`lngAvisoComercial`, app/12).
+- Prueba nueva: `musicacuentas217` (4). Revisa que se pida elegir la cuenta, que salga el aviso de comercial y que, al cerrar
+  y volver a abrir ORDEVA, el TV siga conectado sin poner el código otra vez y le llegue la canción. Las 2 primeras partes
+  fallan sin el arreglo.
