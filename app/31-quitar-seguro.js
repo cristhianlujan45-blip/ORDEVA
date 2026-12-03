@@ -178,15 +178,15 @@
       try{ const pr = (data.products || []).find(x => x && String(x.name).toLowerCase() === String(i.name).toLowerCase()); if(pr) valor += q * (+pr.price || 0); }catch(x){}
     });
     const como = c || (desde ? 'pantalla' : 'otro');
-    const comoTxt = como === 'clave' ? ' · 🔑 autorizado con la clave' : desde ? ' · desde ' + desde : '';
-    try{ window.ventoAuditar && window.ventoAuditar('pedido cancelado', mesaNom(p.mesa) + ': ' + itemsTxt(p) + (valor ? ' · ' + plata(valor) : '') + comoTxt, [p.mesa],
+    const comoTxt = como === 'clave' ? ' · 🔑 autorizado con la clave' : '';
+    try{ window.ventoAuditar && window.ventoAuditar(desde ? 'pedido cancelado desde ' + desde : 'pedido cancelado', mesaNom(p.mesa) + ': ' + itemsTxt(p) + (valor ? ' · ' + plata(valor) : '') + comoTxt, [p.mesa],
       { quitado: { prod: itemsTxt(p), titulo: '✕ Pedido cancelado: ' + itemsTxt(p), cant, valor, motivo: 'cancelado', motivoTxt: desde ? 'Cancelado desde ' + desde : '', como, mesa: mesaNom(p.mesa) } }); }catch(x){}
   }
 
   function quitadosHoy(){
     if(typeof data === 'undefined' || !data || !Array.isArray(data.auditoria)) return [];
     const d0 = new Date(); d0.setHours(0, 0, 0, 0);
-    return data.auditoria.filter(x => x && (x.accion === 'producto quitado' || x.accion === 'pedido cancelado') && x.quitado && +x.t >= d0.getTime())
+    return data.auditoria.filter(x => x && (x.accion === 'producto quitado' || /^pedido cancelado/.test(x.accion || '')) && x.quitado && +x.t >= d0.getTime())
       .map(x => Object.assign({ t: +x.t, usuario: x.usuario }, x.quitado)).sort((a, b) => b.t - a.t);
   }
 
