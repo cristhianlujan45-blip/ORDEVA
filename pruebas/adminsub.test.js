@@ -9,7 +9,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
  const BASE = process.env.VENTO_BASE || 'http://localhost:8765';
  const b = await chromium.launch(); let ok = 0, mal = 0;
  const chk = (n, c, x) => { if(c){ ok++; console.log('✅ ' + n); } else { mal++; console.log('❌ ' + n + (x ? ' → ' + x : '')); } };
- const SB = 'https://tdxcrvuuefpthvrkokuh.supabase.co';
+ // La nube de verdad es la de nube/config.js (cambió el 2026-12-01): se lee de ahí para que la prueba no se quede vieja.
+ const SB = (/url:\s*'([^']+)'/.exec(require('fs').readFileSync(require('path').join(__dirname, '..', 'nube', 'config.js'), 'utf8')) || [])[1];
  const DIA = 864e5, iso = d => new Date(Date.now() + d * DIA).toISOString();
  const NEG1 = '11111111-1111-4111-8111-111111111111', NEG2 = '22222222-2222-4222-8222-222222222222', NEG3 = '33333333-3333-4333-8333-333333333333';
  const P1 = 'aaaaaaaa-0000-4000-8000-000000000001', P2 = 'aaaaaaaa-0000-4000-8000-000000000002';
