@@ -108,6 +108,8 @@
   const e = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ICON = { venta: '💰', 'venta borrada': '🗑️', 'venta cambiada': '✏️', 'producto creado': '🆕', 'producto borrado': '❌', 'precio cambiado': '🏷️', 'costo cambiado': '🏷️', 'producto renombrado': '✏️', inventario: '📦', pedido: '🧾', 'quitado de la cuenta': '➖' };
   function boton(){
+    // 2.0.11: también a mano en «Más secciones» (junto a Contabilidad). Solo el dueño: ni el administrador ni el equipo.
+    { const t = document.getElementById('moreActividadTile'); if(t) t.hidden = !esDueno(); }
     const g = document.querySelector('#view-ajustes .settings-group[data-cat="negocio"]'); if(!g) return;
     let b = document.getElementById('actividadEquipo');
     if(!esDueno()){ if(b) b.remove(); return; }
@@ -146,7 +148,7 @@
   function abrir(){
     if(!ov){
       ov = document.createElement('div'); ov.id = 'actOv'; ov.className = 'overlay'; ov.setAttribute('data-novocab', ''); ov.style.zIndex = '10050';
-      ov.innerHTML = '<div class="modal" role="dialog" aria-label="Actividad del equipo" style="max-width:560px;width:100%;max-height:calc(100vh - 32px);display:flex;flex-direction:column"><div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1;margin:0">📜 Actividad del equipo</h2><button type="button" class="btn-ghost" data-act="cerrar">Cerrar</button></div>' +
+      ov.innerHTML = '<div class="modal" role="dialog" aria-label="Actividad del equipo" style="max-width:560px;width:100%;max-height:calc(100vh - 32px);display:flex;flex-direction:column"><div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1;margin:0">📜 Actividad del equipo</h2><button type="button" class="btn-ghost" data-act="cerrar">Cerrar</button></div><small style="opacity:.8;margin-top:4px">De todas las personas y celulares enlazados a tu negocio. Solo tú la ves y nadie la puede borrar.</small>' +
         '<select id="actPersona" style="margin:10px 0"></select><small id="actInfo" style="opacity:.8"></small><div id="actLista" style="overflow:auto;flex:1;margin-top:6px"></div><button type="button" class="btn-ghost" id="actMas" hidden style="margin-top:8px">Ver más antiguos</button></div>';
       document.body.appendChild(ov);
       ov.addEventListener('click', ev => { if(ev.target === ov || (ev.target.closest && ev.target.closest('[data-act="cerrar"]'))) ov.classList.remove('show'); });

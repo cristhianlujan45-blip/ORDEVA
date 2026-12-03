@@ -1460,6 +1460,7 @@ navMoreSheet.addEventListener('click', e => {
   if(tile.dataset.go === 'ia'){ document.getElementById('asisFab').click(); return; }
   if(tile.dataset.go === 'libreta'){ if(window.libretaAbrir) window.libretaAbrir(); return; }
   if(tile.dataset.go === 'pagos'){ if(window.pagosAbrirPanel) window.pagosAbrirPanel(); return; }
+  if(tile.dataset.go === 'actividad'){ if(window.ventoActividad && window.ventoActividad.abrir) window.ventoActividad.abrir(); return; }   // 2.0.11: solo el dueño (app/30)
   if(tile.dataset.go === 'calculadora'){ if(window.calculadoraAbrir) window.calculadoraAbrir(); return; }
   if(tile.dataset.go === 'plan'){ try{ subPaywall(''); }catch(e){} return; }   // menú de suscripción siempre a mano (no solo desde la barra)
   if(tile.dataset.go === 'salir'){ cerrarSesion(); return; }
