@@ -1627,6 +1627,8 @@ if(kdsTicketsEl){
     const b = e.target.closest('[data-e]'), tk = e.target.closest('[data-pid]');
     if(!b || !tk || !window.vitoPedidos) return;
     if(b.dataset.e === 'cancelado' && !(await showConfirm({ title: 'Cancelar pedido', message: '¿Cancelar este pedido? Si ya estaba en la cuenta, se descuenta.', confirmText: 'Sí, cancelar', cancelText: 'No', icon: '✕' }))) return;
+    // 2.0.13: si ya estaba en la cuenta hace más de 2 min, el equipo necesita la clave del dueño
+    if(b.dataset.e === 'cancelado' && window.ventoQuitar && window.ventoQuitar.pedirCancelar && !(await window.ventoQuitar.pedirCancelar(window.vitoPedidos.lista().find(x => x.id === tk.dataset.pid)))) return;
     window.vitoPedidos.cambiar(tk.dataset.pid, b.dataset.e);
     renderCocina();
   });

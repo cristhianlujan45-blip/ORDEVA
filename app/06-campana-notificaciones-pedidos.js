@@ -78,6 +78,8 @@
   const tiendaSimple=()=>{ try{ return !!(window.ventoPedidosTienda&&window.ventoPedidosTienda.simple()); }catch(e){ return false; } };
   function rechazarPedido(pid){
     if(tiendaSimple()){ window.ventoPedidosTienda.rechazar(pid).then(()=>{ quitarTarjeta(pid); check(); try{ renderPanel(); }catch(e){} }); return; }
+    const P=window.vitoPedidos, p=P&&P.lista().find(x=>x.id===pid);
+    if(p&&window.ventoQuitar&&window.ventoQuitar.pedirCancelar){ window.ventoQuitar.pedirCancelar(p).then(ok=>{ if(!ok) return; if(window.vitoRechazarPedido) window.vitoRechazarPedido(pid); quitarTarjeta(pid); check(); }); return; }   // 2.0.13
     if(window.vitoRechazarPedido) window.vitoRechazarPedido(pid);
     quitarTarjeta(pid);
     check();
