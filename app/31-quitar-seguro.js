@@ -231,7 +231,44 @@
   { const ov = document.getElementById('closureOverlay');
     if(ov) new MutationObserver(() => setTimeout(enCierre, 60)).observe(ov, { attributes: true, attributeFilter: ['class'] }); }
   setInterval(() => { try{ pintar(); }catch(x){} }, 2000);
+  // 2.0.14: si alguien del equipo intentó quitar, borrar un abono o cancelar un pedido y no pudo porque el dueño todavía no
+  // puso su clave, al jefe le sale un aviso (una vez por cada intento nuevo del día) con un botón para ponerla.
+  const INT_K = 'vq_intentos_avisados';
+  function intentosHoy(){
+    if(typeof data === 'undefined' || !data || !Array.isArray(data.auditoria)) return [];
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+    return data.auditoria.filter(x => x && /^intento de .+ sin clave$/.test(x.accion || '') && +x.t >= d0.getTime());
+  }
+  function irAPonerClave(){
+    const nav = document.querySelector('nav button[data-view="ajustes"]'); if(nav) nav.click();
+    setTimeout(() => {
+      try{ if(typeof mostrarCategoriaAjustes === 'function') mostrarCategoriaAjustes('negocio'); }catch(x){}
+      const inp = document.getElementById('claveAutIn'); if(inp){ try{ inp.scrollIntoView({ block: 'center' }); inp.focus(); }catch(x){} }
+    }, 250);
+  }
+  function avisarIntentos(){
+    if(!yo() || !jefe() || hayClave()) return;
+    const ov = document.getElementById('vfOv'); if(ov && ov.classList.contains('show')) return;
+    const L = intentosHoy(); if(!L.length) return;
+    const hoy = new Date().toDateString(); let v = {};
+    try{ v = JSON.parse(localStorage.getItem(INT_K) || '{}') || {}; }catch(x){}
+    if(v.d === hoy && +v.n >= L.length) return;
+    try{ localStorage.setItem(INT_K, JSON.stringify({ d: hoy, n: L.length })); }catch(x){}
+    const hora = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+    const n = L.length;
+    ventana('<h2 style="margin:0 0 6px">🔑 Tu equipo necesita tu clave</h2><p id="vqIntTxt" style="margin:0 0 10px;font-size:14px;line-height:1.45">Hoy ' +
+      (n === 1 ? '1 vez alguien de tu equipo intentó' : n + ' veces alguien de tu equipo intentó') +
+      ' quitar algo de una cuenta y no pudo, porque todavía no has puesto tu clave de autorización. Con la clave, tú decides en el momento.</p>' +
+      '<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px">' + L.slice(-3).reverse().map(x =>
+        '<div style="border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:13px">' + e(hora(x.t) + ' · ' + (x.usuario || '—') + ' · ' + (x.detalle || '')) + '</div>').join('') + '</div>' +
+      '<div class="modal-actions"><button type="button" class="btn-ghost" id="vqIntNo">Después</button><button type="button" class="btn-primary" id="vqIntSi">🔑 Poner mi clave</button></div>',
+    (o, cerrar) => {
+      o.querySelector('#vqIntNo').onclick = cerrar;
+      o.querySelector('#vqIntSi').onclick = () => { cerrar(); irAPonerClave(); };
+    });
+  }
+  setInterval(() => { try{ avisarIntentos(); }catch(x){} }, 5000);
   document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('nav button[data-view], .more-tile[data-go]'); if(b) setTimeout(() => { try{ pintar(); }catch(x){} }, 80); }, true);
 
-  window.ventoQuitar = { pedir, pedirAbono, pedirCancelar, cancelado, quitaDeCuenta, hecho, libres, quitadosHoy, pintar, MARGEN_MS, VENTANA_MS, _olvidar: () => { aut = null; } };
+  window.ventoQuitar = { pedir, pedirAbono, pedirCancelar, cancelado, quitaDeCuenta, hecho, libres, quitadosHoy, pintar, avisarIntentos, intentosHoy, MARGEN_MS, VENTANA_MS, _olvidar: () => { aut = null; } };
 })();
