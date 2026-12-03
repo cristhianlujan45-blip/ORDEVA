@@ -1947,7 +1947,7 @@ function yRenovarServidor(forzar){
   if(!forzar&&yTok()&&yTokExp()-Date.now()>6*60000)return Promise.resolve(true);   // todavía le quedan más de 6 min
   if(yRenovando)return yRenovando;
   yRenovando=window.ventoGoogle.token().then(j=>{yGuardarTok(j.access_token,j.expires_in);yFalloSrv=0;const x=yCfg();x.on=true;SS('vito_yt',x);yEstado();yAvisoReconectar();return true;})
-    .catch(e=>{yFalloSrv=Date.now();yFalloMsg=(e&&e.message)||'';if(e&&(e.codigo==='google_revocado'||e.codigo==='google_no_conectado')){const x=yCfg();x.srv=false;SS('vito_yt',x);}yEstado();yAvisoReconectar();return false;})
+    .catch(e=>{yFalloSrv=Date.now();yFalloMsg=(e&&e.message)||'';try{yReportar('Google: '+String('servidor '+((e&&(e.codigo||e.message))||'')).slice(0,120));}catch(x){}if(e&&(e.codigo==='google_revocado'||e.codigo==='google_no_conectado')){const x=yCfg();x.srv=false;SS('vito_yt',x);}yEstado();yAvisoReconectar();return false;})
     .then(r=>{yRenovando=null;return r;});
   return yRenovando;
 }
@@ -1995,6 +1995,8 @@ async function yConectarConCodigo(silencio,listo){
   showToast('Abriendo Google… elige tu cuenta y toca «Continuar». ORDEVA vuelve sola.',6000);
   setTimeout(()=>{location.href='https://accounts.google.com/o/oauth2/v2/auth?'+q.toString();},300);
 }
+// 📡 2.0.16: el regreso de Google corre al cargar, antes que el reporte de música (app/12): se espera un momento.
+function yReportar(m){const f=()=>{try{window.musicaReportar&&window.musicaReportar(m);}catch(e){}};if(window.musicaReportar)f();else setTimeout(f,4000);}
 // Regreso de Google sin ORDEVA Nube (#access_token=…&state=vento-yt.<nonce>): acceso de 1 hora.
 (function(){
   try{
@@ -2002,7 +2004,7 @@ async function yConectarConCodigo(silencio,listo){
     if(!/^vento-yt\./.test(h.get('state')||'')||!(h.get('access_token')||h.get('error')))return;
     const v=yLeeVuelta();history.replaceState(null,'',location.pathname+location.search);
     const avisar=t=>{const f=()=>{try{showToast(t,8000);}catch(e){setTimeout(f,800);}};setTimeout(f,1500);};
-    if(!v||h.get('state')!=='vento-yt.'+v.nonce||!h.get('access_token')){yGuardaVuelta(null);avisar(h.get('error')?'Google: '+h.get('error'):'⚠️ La respuesta de Google no corresponde a esta conexión.');return;}
+    if(!v||h.get('state')!=='vento-yt.'+v.nonce||!h.get('access_token')){yGuardaVuelta(null);try{yReportar('Google: '+(h.get('error')?'error '+h.get('error'):'respuesta que no corresponde'));}catch(e){}avisar(h.get('error')?'Google: '+h.get('error'):'⚠️ La respuesta de Google no corresponde a esta conexión.');return;}
     yGuardaVuelta(null);yGuardarTok(h.get('access_token'),Number(h.get('expires_in'))||3599);
     const c=yCfg();c.on=true;SS('vito_yt',c);
     avisar('🟢 Google conectado.');
@@ -2017,8 +2019,8 @@ async function yConectarConCodigo(silencio,listo){
     const code=q.get('code'),err=q.get('error'),v=yLeeVuelta();
     history.replaceState(null,'',location.pathname+location.hash);
     const avisar=(t,ms)=>{const f=()=>{try{showToast(t,ms||9000);}catch(e){setTimeout(f,800);}};setTimeout(f,1500);};
-    if(err){yGuardaVuelta(null);avisar(err==='access_denied'?'Google: cancelaste el permiso. Toca «Conectar con Google» para intentarlo de nuevo.':'Google: '+err);return;}
-    if(!v||st!=='vento-yt.'+v.nonce){avisar('⚠️ La respuesta de Google no corresponde a esta conexión. Toca «Conectar con Google» otra vez.');return;}
+    if(err){yGuardaVuelta(null);try{yReportar('Google: '+String(err).slice(0,120));}catch(x){}avisar(err==='access_denied'?'Google: cancelaste el permiso. Toca «Conectar con Google» para intentarlo de nuevo.':'Google: '+err);return;}
+    if(!v||st!=='vento-yt.'+v.nonce){yReportar('Google: respuesta que no corresponde');avisar('⚠️ La respuesta de Google no corresponde a esta conexión. Toca «Conectar con Google» otra vez.');return;}
     avisar('⏳ Terminando la conexión con Google…',5000);
     // ORDEVA Nube tarda unos segundos en estar lista después de abrir la app: se espera hasta 90 s.
     let n=0;const t=setInterval(()=>{
@@ -2036,7 +2038,7 @@ async function yConectarConCodigo(silencio,listo){
           try{const x=yCfg();delete x.srv;SS('vito_yt',x);}catch(z){}
           setTimeout(()=>{try{yConectarHora('ℹ️ La conexión permanente no se pudo ('+(e.codigo==='google_cliente'?'Google no aceptó el Client Secret':e.message)+'). Te conecto igual con Google, como antes.');}catch(z){}},1500);
         }
-        else avisar('Google: '+(e.message||e),12000);
+        else{try{yReportar('Google: '+String((e&&(e.codigo||e.message))||e).slice(0,120));}catch(x){}avisar('Google: '+(e.message||e),12000);}
         try{yEstado();yAvisoReconectar();const i=$('ytSecret');if(i&&e&&e.codigo==='google_cliente')i.value='';}catch(x){}});
     },500);
   }catch(e){}
@@ -2073,9 +2075,9 @@ function yConectar(silencio,cb){
   if(!silencio&&!ySrv()){yConectarHora();listo();return;}   // sin ORDEVA Nube: la de siempre (1 hora), por redirección
   if(!window.google||!google.accounts){if(!silencio)showToast('No cargó Google. Revisa el internet.');listo();return;}
   yTC=yTC||google.accounts.oauth2.initTokenClient({client_id:c.cid,scope:'https://www.googleapis.com/auth/youtube',
-    error_callback:e=>{const t=e&&e.type;if(!yTC||!yTC.silencio){if(t==='popup_failed_to_open')showToast('El celular bloqueó la ventana de Google. Toca «Reconectar» y acepta.'+(yEnApp()?' Si ORDEVA está instalada como app y no vuelve, conéctate a ORDEVA Nube: así se reconecta sola.':''),9000);else if(t!=='popup_closed')showToast('Google: '+(t||'no se pudo conectar'));}yAvisoReconectar();listo();},
+    error_callback:e=>{const t=e&&e.type;try{yReportar('Google: '+String('ventana: '+t).slice(0,120));}catch(x){}if(!yTC||!yTC.silencio){if(t==='popup_failed_to_open')showToast('El celular bloqueó la ventana de Google. Toca «Reconectar» y acepta.'+(yEnApp()?' Si ORDEVA está instalada como app y no vuelve, conéctate a ORDEVA Nube: así se reconecta sola.':''),9000);else if(t!=='popup_closed')showToast('Google: '+(t||'no se pudo conectar'));}yAvisoReconectar();listo();},
     callback:async r=>{
-    if(r.error){if(!yTC.silencio)showToast('Google: '+r.error);yAvisoReconectar();listo();return;}
+    if(r.error){try{yReportar('Google: '+String(r.error).slice(0,120));}catch(x){}if(!yTC.silencio)showToast('Google: '+r.error);yAvisoReconectar();listo();return;}
     try{localStorage.setItem('vito_ytok',JSON.stringify({t:r.access_token,exp:Date.now()+(r.expires_in-120)*1000}));}catch(e){sessionStorage.setItem('vito_ytok',JSON.stringify({t:r.access_token,exp:Date.now()+(r.expires_in-120)*1000}));}
     const x=yCfg();x.on=true;SS('vito_yt',x);yEstado();yAvisoReconectar();await yQuien();yPendientes(yTC.silencio);listo();}});
   yTC.silencio=!!silencio;
