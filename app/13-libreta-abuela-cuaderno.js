@@ -449,6 +449,7 @@
     opc = opc || {};
     if(!opc.metodo && lbEntender.metodo && (tipo === 'abono' || tipo === 'prov' || tipo === 'emp')){ opc.metodo = lbEntender.metodo; lbEntender.usado = true; }   // 1.99.55: dicho por voz
     const m = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo, persona, monto: Math.round(monto), nota: nota || '', fecha: new Date().toISOString() };
+    if((tipo === 'debe' || tipo === 'abono') && LB().ocultos) delete LB().ocultos[lbNorm(persona) || persona];   // 👥 2.0.24: si se había quitado de los clientes, vuelve
     if(opc.metodo && opc.metodo !== 'efectivo') m.metodo = opc.metodo;
     if(tipo === 'abono'){
       let resto = m.monto; m.aplic = [];
@@ -715,6 +716,195 @@
     hablar(txt.replace(/[📕✅👷🎉]/gu, '').replace(/\$([\d.]+)/g, (m, n) => n.replace(/\./g, '') + ' pesos'));
   }
 
+  // ---------- 👥 Clientes (2.0.24) ----------
+  /* «Crear personas en la libreta, eliminar personas, ver la lista, un mejor manejo de los clientes» (pedido del dueño).
+     Un cliente es quien fió o pagó un fiado (en la libreta o en una cuenta de mesa) o quien se creó a mano
+     (LB().clientes, por su nombre sin tildes ni mayúsculas). «Quitar» NO borra nada: solo lo saca de las listas
+     (LB().ocultos); sus apuntes y sus cuentas viejas se quedan, y vuelve a salir si le fían otra vez. Quien todavía debe no
+     se puede quitar (la plata que te debe no se esconde). */
+  const lbK = p => lbNorm(p) || String(p || '');
+  const lbEsSin = p => String(p || '').indexOf(LB_SIN) === 0;
+  function lbClientes(){
+    const l = LB(), cl = l.clientes || {}, oc = l.ocultos || {}, keys = new Set();
+    Object.keys(cl).forEach(k => { if(cl[k] && cl[k].n) keys.add(k); });
+    l.movs.forEach(m => { if(m && (m.tipo === 'debe' || m.tipo === 'abono') && m.persona && !lbEsSin(m.persona)) keys.add(lbK(m.persona)); });
+    lbFiadosMesa().forEach(h => lbNombresDe(h).forEach(n => { if(n && !lbEsSin(n)) keys.add(lbK(n)); }));
+    const nombres = new Map(); lbPersonas().forEach(p => { const k = lbK(p); if(keys.has(k) && !nombres.has(k)) nombres.set(k, p); });
+    const out = [];
+    keys.forEach(k => {
+      const p = (cl[k] && cl[k].n) || nombres.get(k); if(!k || !p) return;
+      const saldo = lbSaldo(p);
+      if(oc[k] && !(saldo > 0)) return;
+      out.push({ p, k, saldo, tel: (l.tel || {})[k] || '' });
+    });
+    return out.sort((a, b) => (b.saldo > 0) - (a.saldo > 0) || b.saldo - a.saldo || a.p.localeCompare(b.p, 'es'));
+  }
+  // Los quitados que se pueden devolver a la lista (los que volvieron a deber ya salen solos).
+  function lbQuitados(){
+    const oc = LB().ocultos || {};
+    return Object.keys(oc).filter(k => oc[k] && oc[k].n && !(lbSaldo(oc[k].n) > 0)).map(k => ({ k, p: oc[k].n })).sort((a, b) => a.p.localeCompare(b.p, 'es'));
+  }
+  const lbTieneHistoria = k => LB().movs.some(m => m && lbK(m.persona) === k) || lbFiadosMesa().some(h => lbNombresDe(h).some(n => lbK(n) === k));
+  const lbNombreLimpio = v => { const n = String(v || '').replace(/\s+/g, ' ').trim().slice(0, 40); return n ? n.charAt(0).toUpperCase() + n.slice(1) : ''; };
+  const lbCancelo = v => v === null || v === undefined || v === false;
+  async function lbNuevoCliente(){
+    if(typeof showPrompt !== 'function') return null;
+    const n = lbNombreLimpio(await showPrompt({ icon: '👤', title: 'Nuevo cliente', message: 'Su nombre, como lo vas a buscar después (ej. «Rosa la del 3»).', placeholder: 'Nombre', confirmText: 'Siguiente' }));
+    if(!n) return null;
+    const k = lbK(n), ya = lbClientes().find(c => c.k === k);
+    if(ya){ lbResponder('👤 ' + ya.p + ' ya está en tus clientes.'); lbFiltrarClientes(ya.p); return ya.p; }
+    const t = await showPrompt({ icon: '📞', title: 'Celular de ' + n, message: 'Para cobrarle por WhatsApp. Si no lo tienes, déjalo vacío y toca «Guardar».', placeholder: '300 123 4567', inputMode: 'tel', type: 'tel', confirmText: 'Guardar' });
+    if(lbCancelo(t)) return null;
+    const l = LB(); l.clientes = l.clientes || {};
+    l.clientes[k] = { n, f: new Date().toISOString() };
+    if(l.ocultos) delete l.ocultos[k];
+    const tel = String(t).replace(/\D/g, '');
+    if(tel.length >= 7){ l.tel = l.tel || {}; l.tel[k] = tel; }
+    saveData(); lbPintar();
+    lbResponder('👤 Listo: ' + n + ' quedó en tus clientes.');
+    return n;
+  }
+  /* Cambiar el nombre: en la libreta, en las cuentas que quedó debiendo (Historial), en su celular y en su tope. Si el
+     nombre nuevo es el de otro cliente, se pregunta antes de juntarlos. */
+  function lbRenombrar(viejo, nuevo){
+    const k0 = lbK(viejo), k1 = lbK(nuevo), l = LB();
+    l.movs.forEach(m => { if(m && lbK(m.persona) === k0) m.persona = nuevo; });
+    lbHist().forEach(h => {
+      if(!h) return;
+      if(String(h.person || '').trim() && lbK(h.person) === k0) h.person = nuevo;
+      else if(!String(h.person || '').trim() && String(h.tableName || '').trim() && lbK(h.tableName) === k0 && (h.debt || 0) > 0) h.person = nuevo;
+      (h.payments || []).forEach(x => { if(x && x.method === 'debe' && String(x.note || '').trim() && lbK(x.note) === k0) x.note = nuevo; });
+      (h.abonosLib || []).forEach(a => { if(a && a.p && lbK(a.p) === k0) a.p = nuevo; });
+    });
+    if(k0 !== k1) ['tel', 'topes'].forEach(c => { const o = l[c]; if(o && o[k0] !== undefined){ if(o[k1] === undefined) o[k1] = o[k0]; delete o[k0]; } });
+    l.clientes = l.clientes || {};
+    const c0 = l.clientes[k0] || l.clientes[k1];
+    if(k0 !== k1) delete l.clientes[k0];
+    l.clientes[k1] = { n: nuevo, f: (c0 && c0.f) || new Date().toISOString() };
+    if(l.ocultos){ delete l.ocultos[k1]; if(k0 !== k1) delete l.ocultos[k0]; }
+    lbCanonIdx = null;
+    if(lbAbrirPersona && lbK(lbAbrirPersona) === k0) lbAbrirPersona = null;
+  }
+  async function lbEditarCliente(k){
+    const c = lbClientes().find(x => x.k === k); if(!c || typeof showPrompt !== 'function') return;
+    const v = await showPrompt({ icon: '✏️', title: 'Nombre de ' + c.p, message: 'Cámbialo si quedó mal escrito: se cambia en la libreta y en todas sus cuentas.', placeholder: 'Nombre', value: c.p, confirmText: 'Siguiente' });
+    if(lbCancelo(v)) return;
+    const n = lbNombreLimpio(v) || c.p;
+    const t = await showPrompt({ icon: '📞', title: 'Celular de ' + n, message: 'Para cobrarle por WhatsApp. Déjalo vacío si no lo tienes.', placeholder: '300 123 4567', inputMode: 'tel', type: 'tel', value: c.tel, confirmText: 'Guardar' });
+    if(lbCancelo(t)) return;
+    const k1 = lbK(n);
+    if(n !== c.p){
+      const otro = k1 !== k ? lbClientes().find(x => x.k === k1) : null;
+      if(otro && !(await showConfirm({ icon: '👥', title: 'Ya tienes a ' + otro.p, message: 'Si guardas, ' + c.p + ' y ' + otro.p + ' quedan como una sola persona y se suman sus cuentas (' + plata(Math.max(0, c.saldo) + Math.max(0, otro.saldo)) + '). ¿Juntarlos?', confirmText: 'Sí, juntar', cancelText: 'No' }))) return;
+      lbRenombrar(c.p, n);
+    }
+    const l = LB(), tel = String(t).replace(/\D/g, ''); l.tel = l.tel || {};
+    if(tel.length >= 7) l.tel[k1] = tel; else delete l.tel[k1];
+    saveData(); lbPintar();
+    try{ typeof renderHistorial === 'function' && renderHistorial(); }catch(e){}
+    lbResponder('✏️ Guardado: ' + n + (tel.length >= 7 ? ' · 📞 ' + tel : '') + '.');
+  }
+  async function lbQuitarCliente(k){
+    const c = lbClientes().find(x => x.k === k); if(!c) return;
+    if(c.saldo > 0){
+      if(typeof showConfirm === 'function') await showConfirm({ icon: '🚫', title: c.p + ' todavía te debe', message: 'Te debe ' + plata(c.saldo) + '. Para no perder esa plata no se puede quitar de la lista: cuando pague todo («✅ Pagó todo») ya la puedes quitar.', confirmText: 'Entendido', cancelText: 'Cerrar' });
+      return;
+    }
+    const hist = lbTieneHistoria(k);
+    const ok = typeof showConfirm === 'function' ? await showConfirm({ icon: '🗑', title: '¿Quitar a ' + c.p + ' de tus clientes?', message: hist ? 'Ya no sale en la lista ni al anotar un fiado. No se borra nada: sus apuntes y cuentas viejas se quedan, y vuelve a salir si le fías otra vez (o con «♻️ Quitados»).' : 'Ya no sale en la lista ni al anotar un fiado.', confirmText: 'Sí, quitar', cancelText: 'No' }) : true;
+    if(!ok) return;
+    const l = LB();
+    if(hist){ l.ocultos = l.ocultos || {}; l.ocultos[k] = { n: c.p, f: new Date().toISOString() }; }
+    else { if(l.clientes) delete l.clientes[k]; if(l.tel) delete l.tel[k]; if(l.topes) delete l.topes[k]; }
+    saveData(); lbPintar();
+    lbResponder('🗑 ' + c.p + ' ya no sale en tus clientes.');
+  }
+  function lbDevolverCliente(k){
+    const l = LB(), o = l.ocultos && l.ocultos[k]; if(!o) return;
+    delete l.ocultos[k]; saveData(); lbPintar();
+    lbResponder('♻️ ' + o.n + ' volvió a tus clientes.');
+  }
+  function lbFiltrarClientes(texto){
+    const b = $l('lbBuscarCli'); if(!b) return;
+    if(texto !== undefined) b.value = texto;
+    const q = lbNorm(b.value); let n = 0;
+    document.querySelectorAll('#lbClientes .lb-cli').forEach(f => { const v = !q || lbNorm(f.dataset.n).includes(q); f.hidden = !v; if(v) n++; });
+    const nada = $l('lbCliNada'); if(nada) nada.hidden = !(q && !n);
+  }
+  const lbTelVer = t => /^3\d{9}$/.test(t) ? t.slice(0, 3) + ' ' + t.slice(3, 6) + ' ' + t.slice(6) : t;
+  function lbClientesHtml(){
+    const cs = lbClientes(), deben = cs.filter(c => c.saldo > 0).length;
+    $l('lbTotCli').textContent = cs.length ? cs.length + (cs.length === 1 ? ' cliente' : ' clientes') + (deben ? ' · ' + deben + ' deben' : '') : '';
+    const ini = p => esc2((String(p).trim().match(/\p{L}|\d/u) || ['?'])[0].toUpperCase());
+    $l('lbClientes').innerHTML = cs.length ? '<div class="lb-vacio" id="lbCliNada" hidden>No hay nadie con ese nombre. Toca «➕ Nuevo» para crearlo.</div>' + cs.map(c =>
+      '<div class="lb-cli' + (c.saldo > 0 ? ' lb-cli-debe' : '') + '" data-n="' + esc2(c.p) + '"><span class="lb-cli-av" aria-hidden="true">' + ini(c.p) + '</span>' +
+      '<span class="lb-cli-n">' + esc2(c.p) + '<small>' + (c.saldo > 0 ? '<i class="lb-cli-s">debe ' + plata(c.saldo) + '</i>' : '<i class="lb-cli-ok">al día ✓</i>') + (c.tel ? ' · <span>📞 ' + esc2(lbTelVer(c.tel)) + '</span>' : '') + (lbTope(c.p) ? ' · <span>🚦 ' + plata(lbTope(c.p)) + '</span>' : '') + '</small></span>' +
+      '<span class="lb-cli-b"><button type="button" class="lb-ib" data-clifiar="' + esc2(c.p) + '" title="Anotar un fiado" aria-label="Anotar un fiado a ' + esc2(c.p) + '">📕</button>' +
+      '<button type="button" class="lb-ib" data-cliedit="' + esc2(c.k) + '" title="Editar nombre y celular" aria-label="Editar a ' + esc2(c.p) + '">✏️</button>' +
+      '<button type="button" class="lb-ib" data-cliquitar="' + esc2(c.k) + '" title="Quitar de la lista" aria-label="Quitar a ' + esc2(c.p) + '">🗑</button></span></div>').join('')
+      : '<div class="lb-vacio">Todavía no tienes clientes. Toca «➕ Nuevo» o anota un fiado y aparecen aquí.</div>';
+    const q = lbQuitados(), el = $l('lbQuitados');
+    el.innerHTML = q.length ? '<details class="lb-quit"><summary>♻️ Quitados (' + q.length + ')</summary>' + q.map(x => '<div class="lb-fila lb-quit-f"><span>' + esc2(x.p) + '</span><button type="button" class="btn-ghost" data-clidevolver="' + esc2(x.k) + '">♻️ Devolver</button></div>').join('') + '</details>' : '';
+    const bus = $l('lbBuscarCli'); if(bus) bus.hidden = cs.length < 6;
+    lbFiltrarClientes();
+  }
+  window.libretaClientes = () => { try{ return lbClientes().map(c => ({ quien: c.p, debe: Math.max(0, c.saldo), tel: c.tel, tope: lbTope(c.p) })); }catch(e){ return []; } };
+
+  /* 📝 2.0.24 · «Ver las personas que ya me deben cuando voy a anotar en una mesa que van a quedar debiendo» (pedido del
+     dueño). Al elegir «Queda debiendo» (cuenta de mesa, de una persona o venta rápida) sale la lista de clientes: primero
+     los que ya deben, con cuánto. Lo que se escribe en «¿Quién…?» va filtrando. Tocar uno pone su nombre. */
+  function lbSelPintar(input, box){
+    const todos = box._lista || [], q = lbNorm(input.value), elegido = todos.find(c => c.k === q);
+    const filtro = q && !elegido ? todos.filter(c => lbNorm(c.p).includes(q)) : todos;
+    const deben = todos.filter(c => c.saldo > 0);
+    const ver = filtro.slice(0, q && !elegido ? 30 : 18);
+    box.innerHTML = '<div class="lb-sel-t">' + (deben.length ? '📕 Ya te deben ' + deben.length + (deben.length === 1 ? ' persona' : ' personas') + ' · toca para elegir' : todos.length ? '👥 Tus clientes · toca para elegir' : '👥 Escribe el nombre de quien queda debiendo') + '</div>' +
+      '<div class="lb-sel-l">' + ver.map(c => {
+        const tp = lbTope(c.p), pasa = tp && c.saldo >= tp;
+        return '<button type="button" class="lb-sel-c' + (elegido && elegido.k === c.k ? ' on' : '') + (c.saldo > 0 ? ' debe' : '') + '" data-selq="' + esc2(c.p) + '"><b>' + esc2(c.p) + '</b><small>' + (c.saldo > 0 ? 'debe ' + plata(c.saldo) : 'al día') + (pasa ? ' · 🚦 tope' : '') + '</small></button>';
+      }).join('') +
+      (q && !elegido && !filtro.length ? '<span class="lb-sel-nada">✨ «' + esc2(input.value.trim()) + '» es nueva: se crea al guardar.</span>' : '') +
+      (!q ? '<button type="button" class="lb-sel-c lb-sel-nuevo"><b>➕ Nueva persona</b><small>escribe su nombre</small></button>' : '') +
+      (filtro.length > ver.length ? '<span class="lb-sel-nada">…y ' + (filtro.length - ver.length) + ' más: escribe para buscar.</span>' : '') + '</div>' +
+      (elegido && elegido.saldo > 0 ? '<div class="lb-sel-info">📕 ' + esc2(elegido.p) + ' ya debe ' + plata(elegido.saldo) + '. Lo de ahora se suma.</div>' : '');
+  }
+  function lbSelector(input){
+    if(!input) return null;
+    let box = input.nextElementSibling;
+    if(!box || !box.classList.contains('lb-sel')){
+      box = document.createElement('div'); box.className = 'lb-sel'; box.hidden = true;
+      input.insertAdjacentElement('afterend', box);
+      box.addEventListener('mousedown', e => { if(e.target.closest('button')) e.preventDefault(); });   // no le quita el foco al nombre
+      box.addEventListener('click', e => {
+        const b = e.target.closest('[data-selq]');
+        if(b){ input.value = b.dataset.selq; input.dispatchEvent(new Event('input', { bubbles: true })); return; }
+        if(e.target.closest('.lb-sel-nuevo')){ input.value = ''; input.focus(); }
+      });
+      input.addEventListener('input', () => { if(!box.hidden) lbSelPintar(input, box); });
+    }
+    if(box.hidden || !(Date.now() - (box._t || 0) < 15000)){
+      box._lista = lbClientes(); box._t = Date.now();
+      if(input.dataset.phOrig === undefined) input.dataset.phOrig = input.placeholder || '';
+      input.placeholder = '¿Quién queda debiendo? Escribe o elige';
+      box.hidden = false;
+    }
+    lbSelPintar(input, box);
+    return box;
+  }
+  function lbSelCerrar(input){
+    const box = input && input.nextElementSibling;
+    if(box && box.classList.contains('lb-sel') && !box.hidden){ box.hidden = true; if(input.dataset.phOrig !== undefined){ input.placeholder = input.dataset.phOrig; delete input.dataset.phOrig; } }
+  }
+  function lbSelSync(){
+    [['paymentMethod', 'paymentNote'], ['personPaymentMethod', 'personPaymentNote'], ['qsMethod', 'qsDebeName']].forEach(([s, i]) => {
+      const sel = $l(s), inp = $l(i); if(!sel || !inp) return;
+      if(sel.value === 'debe' && !inp.hidden) lbSelector(inp); else lbSelCerrar(inp);
+    });
+  }
+  window.libretaSelector = lbSelector;
+  document.addEventListener('click', () => setTimeout(lbSelSync, 0));
+  document.addEventListener('change', e => { if(e.target && /^((person)?[pP]aymentMethod|qsMethod)$/.test(e.target.id || '')) setTimeout(lbSelSync, 0); });
+
   // ---------- Pantalla ----------
   function lbCrear(){
     if($l('libretaOverlay')) return;
@@ -746,6 +936,10 @@
       // 1.99.42 · Con muchos que deben, buscar a uno por su nombre (antes había que bajar toda la lista: «no aparece Camila»).
       '<input type="search" id="lbBuscarDeben" class="lb-buscar" placeholder="🔎 Buscar quién me debe" aria-label="Buscar quién me debe" autocomplete="off" hidden>' +
       '<div class="lb-viejos" id="lbViejos" hidden></div><div id="lbDeben"></div></div>' +
+      // 👥 2.0.24: todos los clientes (los que deben y los que están al día): crear, editar, quitar.
+      '<div class="lb-sec lb-cli-sec"><div class="lb-sec-t">👥 Mis clientes <b id="lbTotCli"></b></div>' +
+      '<div class="lb-cli-top"><input type="search" id="lbBuscarCli" class="lb-buscar" placeholder="🔎 Buscar cliente" aria-label="Buscar cliente" autocomplete="off" hidden><button type="button" class="btn-primary lb-cli-nuevo" id="lbCliNuevo">➕ Nuevo cliente</button></div>' +
+      '<div id="lbClientes" class="lb-cli-lista"></div><div id="lbQuitados"></div></div>' +
       '<div class="lb-sec"><div class="lb-sec-t">👷 Pagos a empleados este mes <b id="lbTotEmp"></b></div><div id="lbEmp"></div></div>' +
       '<div class="lb-sec"><div class="lb-sec-t">🧾 Le debo a proveedores <b id="lbTotDebo"></b></div><div id="lbDebo"></div></div>' +
       '<div class="lb-sec"><div class="lb-sec-t">📦 Pagado a proveedores este mes <b id="lbTotProv"></b></div><div id="lbProv"></div></div>' +
@@ -757,7 +951,7 @@
     ov.querySelectorAll('.lb-b').forEach(b => b.onclick = () => {
       tipoForm = b.dataset.t;
       $l('lbFormT').textContent = { debe: '📕 ¿Quién te debe y cuánto?', abono: '✅ ¿Quién te pagó y cuánto?', emp: '👷 ¿A quién le pagaste y cuánto?', prov: '📦 ¿A qué proveedor le pagaste y cuánto?', pdeb: '🧾 ¿A qué proveedor le debes y cuánto?' }[tipoForm];
-      $l('lbPersonasList').innerHTML = (tipoForm === 'emp' ? [...new Set(LB().movs.filter(m => m.tipo === 'emp').map(m => m.persona))] : tipoForm === 'abono' ? lbDeudores().map(x => x[0]) : tipoForm === 'prov' || tipoForm === 'pdeb' ? lbProveedores() : lbPersonas()).map(p => '<option value="' + esc2(p) + '">').join('');
+      $l('lbPersonasList').innerHTML = (tipoForm === 'emp' ? [...new Set(LB().movs.filter(m => m.tipo === 'emp').map(m => m.persona))] : tipoForm === 'abono' ? lbDeudores().map(x => x[0]) : tipoForm === 'prov' || tipoForm === 'pdeb' ? lbProveedores() : lbClientes().map(c => c.p)).map(p => '<option value="' + esc2(p) + '">').join('');
       $l('lbPersona').value = ''; $l('lbMonto').value = '';
       $l('lbMet').hidden = !(tipoForm === 'abono' || tipoForm === 'prov' || tipoForm === 'emp');
       $l('lbMet').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.met === 'efectivo'));
@@ -839,6 +1033,14 @@
         if(quien.indexOf(LB_SIN) === 0){ const debia = lbSaldo(quien); if(debia > 0){ lbAgregar('abono', quien, debia, 'pagó todo'); lbResponder('✅ Listo: ' + quien.replace(LB_SIN, '') + ' quedó a paz y salvo (' + plata(debia) + ').'); } return; }
         const r = lbEntender(quien + ' pagó todo'); if(r) lbResponder(r.texto); return;
       }
+      const cf = e.target.closest('[data-clifiar]');
+      if(cf){ const b = ov.querySelector('.lb-b[data-t="debe"]'); if(b){ b.click(); $l('lbPersona').value = cf.dataset.clifiar; $l('lbMonto').focus(); $l('lbForm').scrollIntoView({ block: 'center', behavior: 'smooth' }); } return; }
+      const ce = e.target.closest('[data-cliedit]');
+      if(ce){ lbEditarCliente(ce.dataset.cliedit); return; }
+      const cq = e.target.closest('[data-cliquitar]');
+      if(cq){ lbQuitarCliente(cq.dataset.cliquitar); return; }
+      const cd = e.target.closest('[data-clidevolver]');
+      if(cd){ lbDevolverCliente(cd.dataset.clidevolver); return; }
       const del = e.target.closest('[data-borrar]');
       if(del){
         const idB = del.dataset.borrar;
@@ -849,6 +1051,8 @@
       }
     });
     $l('lbMic').onclick = lbEscuchar;
+    $l('lbCliNuevo').onclick = () => lbNuevoCliente();
+    $l('lbBuscarCli').addEventListener('input', () => lbFiltrarClientes());
   }
   // ✏️ 1.99.24: ponerle el nombre a una cuenta que quedó debiendo sin nombre. Se guarda en la cuenta (persona y pagos «debe»
   // sin nombre), así sale con su nombre en la libreta, en Historial y en todos los equipos.
@@ -933,6 +1137,7 @@
         (abierto ? '<div class="lb-hist">' + lbHistorial(p).map(e => '<div class="lb-ev"><span>' + e.t + (e.d && e.d !== 'todo' ? ' · ' + esc2(e.d) : e.d === 'todo' ? ' (todo)' : '') + '<small>' + new Date(e.f).toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</small></span><b>' + plata(e.m) + '</b></div>').join('') + '</div>' : '');
     }).join('') : '<div class="lb-vacio">Nadie te debe nada 🎉</div>');
     lbFiltrarDeben();
+    lbClientesHtml();
     const e = lbEmpleadosMes();
     $l('lbTotEmp').textContent = e.length ? plata(e.reduce((s, x) => s + x[1], 0)) : '';
     $l('lbEmp').innerHTML = e.length ? e.map(([p, s]) => '<div class="lb-fila"><span>' + esc2(p) + '</span><b>' + plata(s) + '</b></div>').join('') : '<div class="lb-vacio">Todavía no hay pagos este mes.</div>';
@@ -1041,6 +1246,22 @@
     '.lb-deudor{cursor:pointer}.lb-hist{margin:0 0 8px 10px;padding:6px 10px;border-left:3px solid var(--amber,#c8a24a);background:rgba(127,127,127,.08);border-radius:0 10px 10px 0;animation:mzIn .25s ease-out}' +
     '.lb-ev{display:flex;gap:8px;padding:6px 0;font-size:15px}.lb-ev span{flex:1}.lb-ev small{display:block;font-size:12px;opacity:.65}' +
     '.lb-mov{font-size:15px}.lb-x{background:none;border:0;font-size:18px;cursor:pointer;padding:4px}.lb-vacio{opacity:.7;padding:8px 4px}' +
+    /* 👥 2.0.24: clientes, selector de quién queda debiendo y secciones como tarjetas */
+    '.lb-sec{background:rgba(127,127,127,.06);border:1px solid var(--line,#4443);border-radius:16px;padding:10px 12px 6px}.lb-sec-t{align-items:center;gap:8px}.lb-sec-t b{font-size:14px;opacity:.85;text-align:right}' +
+    '.lb-sec .lb-fila:first-of-type{border-top:0}' +
+    '.lb-b{transition:transform .12s,background .12s}.lb-b:active{transform:scale(.97)}.lb-debe{background:rgba(192,57,43,.08)}.lb-abono{background:rgba(39,174,96,.08)}.lb-emp{background:rgba(41,128,185,.08)}.lb-prov{background:rgba(142,68,173,.08)}.lb-pdeb{background:rgba(211,84,0,.08)}' +
+    '.lb-cli-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.lb-cli-top .lb-buscar{flex:1 1 160px;margin:0}.lb-cli-nuevo{flex:1 1 140px;min-height:46px;font-size:16px;margin:0}' +
+    '.lb-cli-lista{max-height:min(52vh,420px);overflow:auto;overscroll-behavior:contain}' +
+    '.lb-cli{display:flex;align-items:center;gap:8px;padding:8px 2px;border-top:1px solid var(--line,#4443)}.lb-cli:first-of-type{border-top:0}.lb-cli[hidden]{display:none!important}' +
+    '.lb-cli-av{flex:0 0 34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 16px system-ui;background:rgba(39,174,96,.18);color:#27ae60}.lb-cli-debe .lb-cli-av{background:rgba(192,57,43,.18);color:#e74c3c}' +
+    '.lb-cli-n{flex:1;min-width:0;font-size:17px;font-weight:700;overflow-wrap:anywhere}.lb-cli-n small{display:block;font-size:12.5px;font-weight:600;opacity:.8}.lb-cli-n i,.lb-cli-n small span{font-style:normal;white-space:nowrap}.lb-cli-s{color:#e74c3c}.lb-cli-ok{color:#27ae60}' +
+    '.lb-cli-b{display:flex;gap:3px;flex:0 0 auto}.lb-ib{min-width:42px;min-height:44px;border-radius:12px;border:1px solid var(--line,#4446);background:transparent;color:inherit;font-size:17px;cursor:pointer;padding:0}.lb-ib:active{transform:scale(.94)}' +
+    '.lb-quit{margin:6px 0 4px}.lb-quit summary{cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center;opacity:.85}.lb-quit-f{font-size:16px}.lb-quit-f .btn-ghost{min-height:42px;margin:0}' +
+    '.lb-sel{margin:6px 0 8px;padding:8px;border-radius:14px;border:1px solid color-mix(in srgb,#e74c3c 45%,transparent);background:color-mix(in srgb,#e74c3c 6%,transparent);animation:mzIn .2s ease-out}.lb-sel[hidden]{display:none!important}' +
+    '.lb-sel-t{font-size:12.5px;font-weight:800;opacity:.85;margin:0 2px 6px}.lb-sel-l{display:flex;flex-wrap:wrap;gap:6px;max-height:180px;overflow:auto}' +
+    '.lb-sel-c{display:flex;flex-direction:column;align-items:flex-start;min-height:44px;max-width:100%;padding:6px 10px;border-radius:12px;border:1px solid var(--line,#4446);background:var(--card,rgba(127,127,127,.08));color:inherit;cursor:pointer;text-align:left;font:inherit}' +
+    '.lb-sel-c b{font-size:14px;overflow-wrap:anywhere}.lb-sel-c small{font-size:11.5px;opacity:.8}.lb-sel-c.debe small{color:#e74c3c;opacity:1;font-weight:700}.lb-sel-c.on{border:2px solid var(--accent,#7c3aed);background:color-mix(in srgb,var(--accent,#7c3aed) 16%,transparent)}' +
+    '.lb-sel-nuevo{border-style:dashed}.lb-sel-nada{font-size:13px;opacity:.85;padding:6px 2px;align-self:center}.lb-sel-info{margin-top:6px;font-size:13px;font-weight:700}' +
     '#libretaFab{position:fixed;right:14px;bottom:92px;z-index:55;padding:16px 20px;border-radius:30px;border:0;font:800 20px system-ui;background:var(--amber,#c8a24a);color:var(--on-amber,#1a1410);box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer}';
   document.head.appendChild(st);
   // Se muestra el botón cuando cargan los datos (y se revisa por si cambian el modo fácil).
