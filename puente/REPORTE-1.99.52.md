@@ -572,3 +572,17 @@ Pedido del dueño (3-dic): «la gente pone la música por el QR pero no suena; Y
 - **Arreglo** (`nube/vento-nube.js` `vigilarSesion`, `app/04h` motivo `vencida`, `nube/vento-pagos.js`): cuando la nube da la sesión por terminada (SIGNED_OUT que la persona no pidió) o el equipo tiene la cuenta sin ninguna sesión guardada, se guarda todo y vuelve a la entrada con «🔐 Por seguridad, la sesión de … en este equipo venció. Tus datos están guardados y tu contraseña es la misma: entra otra vez». Sin sesión, ni la sincronización ni los pagos le preguntan a la nube. Sin internet no saca a nadie (la renovación se reintenta sola). «Cerrar sesión» a propósito no muestra ese aviso.
 - Configuración remota: la dirección de `vento-config.json` y el repositorio de ORDEVA Admin usan el nombre nuevo (`ORDEVA`).
 - Prueba nueva `sesionvencida222` (14): sesión rechazada → entrada con el aviso, sin rechazos en 20 s, entra otra vez con la misma contraseña, datos intactos y la nube vuelve a recibir cambios; sin sesión guardada → igual, sin recargar en bucle; cerrar sesión a propósito → sin el aviso.
+
+## 2.0.24 — Clientes de la libreta y «¿quién queda debiendo?» con la lista de los que ya deben
+- **Pedido del dueño** (4-dic): ver a los que ya deben al anotar que una mesa queda debiendo, ver la lista de personas, crear y eliminar personas, y que se vea mejor.
+- **Al fiar** (cuenta de mesa → «📝 Queda debiendo», el «Cobrar» → «Queda debiendo (fiado)», abono de una persona y venta rápida): sale la lista de clientes, primero los que ya deben y con cuánto («Rosa · debe $40.000»). Lo que se escribe va filtrando; tocar uno pone su nombre y avisa «ya debe $X, lo de ahora se suma»; un nombre nuevo dice «es nueva: se crea al guardar». El tope de fiado (🚦) se marca en la lista.
+- **«👥 Mis clientes»** en la libreta: todos (los que deben y los que están al día), con inicial, saldo, celular y tope; buscador desde 6 clientes.
+  - «➕ Nuevo cliente»: nombre y celular (opcional); no deja repetirlo.
+  - «✏️»: cambia nombre y celular. El nombre nuevo queda también en sus cuentas de mesa (Historial), su tope y su celular. Si es el nombre de otro cliente pregunta antes de juntarlos.
+  - «🗑 Quitar»: **no borra nada**. Lo saca de las listas; sus apuntes y cuentas se quedan; «♻️ Quitados» lo devuelve, y vuelve solo si le fían otra vez. A quien todavía debe no se deja quitar (para no esconder plata que te deben). Un cliente creado a mano sin ningún apunte sí se quita del todo.
+  - «📕» al lado de cada cliente: anotarle un fiado de una.
+- **Auditoría de la libreta**:
+  - «📕 Alguien me debe» sugería también empleados y proveedores; ahora solo clientes.
+  - Las secciones se ven como tarjetas y los botones con su color suave.
+- Se guarda en `data.libreta.clientes` y `data.libreta.ocultos` (se sincroniza entre equipos como el resto de la libreta). No se cambió ni borró ningún dato existente.
+- Prueba nueva `clientes224` (24): lista, crear, no repetir, editar (también en las cuentas de mesa), no quitar a quien debe, quitar/devolver/volver solo, lista al fiar en la mesa, en el pago de una persona, en «Cobrar» y en venta rápida, nombres raros, 300 clientes en menos de 1,5 s.
