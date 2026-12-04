@@ -77,9 +77,27 @@ jobs:
                        count(*) filter (where s_total > 60) mas_1min
                 from pg group by 1) x),
             'los_mas_lentos', (select coalesce(json_agg(x order by x.s_total desc), '[]') from (
-                select left(negocio_id::text, 8) neg, metodo, celular, (recibido_en at time zone 'America/Bogota')::text llego,
+                select left(negocio_id::text, 8) neg, metodo, origen, celular, (recibido_en at time zone 'America/Bogota')::text llego,
                        round(s_banco_cel::numeric, 1) s_banco_a_celular, round(s_cel_srv::numeric, 1) s_celular_a_ordeva, round(s_total::numeric, 1) s_total
                 from pg where s_total > 30 order by s_total desc limit 25) x),
+            'por_dia', (select coalesce(json_agg(x order by x.dia desc, x.origen), '[]') from (
+                select to_char(recibido_en at time zone 'America/Bogota', 'MM-DD') dia, origen, count(*) pagos,
+                       round(percentile_cont(0.5) within group (order by s_total)::numeric, 1) s_total_mediana,
+                       count(*) filter (where s_total > 60) mas_1min, round(max(s_total)::numeric, 0) s_max
+                from pg group by 1, 2) x),
+            'por_origen_tiempos', (select coalesce(json_agg(x), '[]') from (
+                select origen, count(*) pagos, round(percentile_cont(0.5) within group (order by s_total)::numeric, 1) s_total_mediana,
+                       round(percentile_cont(0.9) within group (order by s_total)::numeric, 1) s_total_p90, count(*) filter (where s_total > 60) mas_1min,
+                       count(*) filter (where confianza = 'revisar') para_revisar
+                from pg group by 1) x),
+            'pagos_por_tipo', (select coalesce(json_agg(x order by x.n desc), '[]') from (
+                -- De dónde salió cada pago guardado (aviso del celular «AV-», a mano, pasarela…) y si tiene su aviso.
+                select proveedor, canal, left(referencia, 3) pref, confianza, count(*) n,
+                       count(*) filter (where exists (select 1 from pago_eventos e where e.negocio_id = p.negocio_id and e.proveedor = 'dispositivo'
+                                                         and 'AV-' || substr(e.huella, 7, 16) = p.referencia)) con_aviso
+                from pagos p where creado_en > now() - make_interval(days => __DIAS__) group by 1, 2, 3, 4) x),
+            'avisos_por_resultado', (select coalesce(json_agg(x order by x.n desc), '[]') from (
+                select origen, resultado, count(*) n from ev group by 1, 2) x),
             'aplicado_a_cuenta', (select coalesce(json_agg(x), '[]') from (
                 -- Cuánto tarda alguien en asignar el pago a una mesa/venta (y cuántos quedan sin asignar).
                 select metodo, count(*) pagos, count(aplicado_en) asignados,
