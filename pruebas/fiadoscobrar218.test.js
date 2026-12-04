@@ -53,7 +53,7 @@ const BASE = process.env.VENTO_BASE || 'http://localhost:8765';
     chk('3. «Cobrar por WhatsApp» pide el celular y abre SU chat (con el 57)', hayPrompt && /^https:\/\/wa\.me\/573001234567\?/.test(u3[0] || ''), u3);
     chk('3. El mensaje trae el saludo del negocio, lo que debe y el detalle', /Hola Rosa/.test(m3) && /Tienda Prueba/.test(m3) && /\$\s?35\.000/.test(m3) && /abonaste \$\s?10\.000/.test(m3), m3);
     await p.evaluate(() => { window.__abiertos.length = 0; document.querySelector('[data-cobrar="Rosa"]').click(); }); await p.waitForTimeout(400);
-    const u3b = await p.evaluate(() => ({ u: window.__abiertos.slice(), prompt: !!document.querySelector('.overlay.show input:not(#lbPersona):not(#lbMonto):not(#lbBuscarDeben)') }));
+    const u3b = await p.evaluate(() => ({ u: window.__abiertos.slice(), prompt: !!document.querySelector('.overlay.show input:not(#lbPersona):not(#lbMonto):not(#lbBuscarDeben):not(#lbBuscarCli)') }));
     chk('3. La segunda vez ya no pregunta el celular (quedó guardado)', !u3b.prompt && /wa\.me\/573001234567/.test(u3b.u[0] || ''), u3b);
     // 4
     await p.evaluate(() => document.querySelector('[data-abono="Rosa"]').click()); await p.waitForTimeout(300);
