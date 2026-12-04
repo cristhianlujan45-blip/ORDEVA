@@ -127,6 +127,21 @@ if(!process.env.VENTO_LOGS) for(const k of ['log', 'warn', 'error']){ const orig
     tab = null; for(let i = 0; i < 90; i++){ await latir(TAB); tab = await and(TAB); if(tab.pagos.some(x => x.v === '$45.000')) break; await new Promise(r => setTimeout(r, 500)); }
     chk('5. La tablet recibe ese pago: «Llegaron 45000 pesos por DaviPlata» (sin el nombre)', tab.pagos.some(x => x.v === '$45.000' && x.bco === 'DaviPlata') && tab.decir.some(t => /^Llegaron 45000 pesos por DaviPlata/.test(t)) && !tab.decir.some(t => /Maria/.test(t)), tab);
 
+    // ===== 5e. 2.0.22: memoria del navegador llena → el aviso sale UNA vez (antes se reenviaba sin parar) =====
+    {
+      let veces = 0; const contar = r => { veces++; return r.fallback(); };
+      await CEL.p.route(/\/functions\/v1\/vento-pagos\/aviso\//, contar);
+      await CEL.p.evaluate(() => {
+        const si = Storage.prototype.setItem; window.__siOrig = si; window.__lleno = true;
+        Storage.prototype.setItem = function(k, v){ if(window.__lleno && k === 'vento_pagos_reenvio' && JSON.parse(v || '[]').length === 0){ const e = new Error('lleno'); e.name = 'QuotaExceededError'; throw e; } return si.call(this, k, v); };
+        window.__and.cola.push({ id: 'klleno:5:5', txt: 'Nequi Colombia | Te enviaron plata | Te enviaron $7.700. Entra a tu app.', t: Date.now(), voz: true }); window.ventoAvisosNativos();
+      });
+      for(let i = 0; i < 8; i++){ await latir(CEL); await new Promise(r => setTimeout(r, 700)); }
+      await CEL.p.evaluate(() => { Storage.prototype.setItem = window.__siOrig; });
+      await CEL.p.unroute(/\/functions\/v1\/vento-pagos\/aviso\//, contar);
+      chk('5e. Memoria del navegador llena: el aviso llega al servidor una sola vez y no se reenvía sin parar', veces === 1 && (await enServidor(7700)).length === 1, { veces });
+    }
+
     // ===== 5b. Bre-B por la LLAVE a DaviPlata (1.58.2): el aviso de la app SIN valor y luego el SMS 85888 CON el valor =====
     // Lo que la app Android deja en la cola: primero el aviso de la llave (sin valor; Android ya dijo «Llegó plata por
     // Bre-B») y después el SMS juntado con ese aviso (con el valor). El computador debe decirlo y mostrarlo.

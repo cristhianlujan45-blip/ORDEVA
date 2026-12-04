@@ -560,3 +560,9 @@ Pedido del dueño (3-dic): «la gente pone la música por el QR pero no suena; Y
   - Resultado: 62 ms en vez de 2.220 ms, con los mismos saldos.
 - Prueba nueva: `libretarapida220` (4): rapidez, saldos exactos de los 60 clientes y que un fiado nuevo cambie el saldo
   al instante. Sin el arreglo falla la rapidez. Pasan 26 pruebas de fiados, libreta, caja y mesas.
+
+## 2.0.22 — Auditoría de pagos: un aviso se mandaba al servidor cientos de veces
+- **Auditoría nueva** (`auditoria-pagos.yml`, solo lectura, sin nombres ni textos): tiempos del banco a ORDEVA por método, app de origen, celular, día y hora; pagos lentos; avisos no entendidos; pagos por pasarela.
+- Resultado de 10 días (360 pagos): aviso de la app de Nequi 0,8 s (mediana), DaviPlata 0,8 s, SMS 4 s. Los SMS lentos (25 de más de 1 min, hasta 76 min) fueron del 25 al 27 de noviembre y la demora fue del operador/banco (banco→celular), no de ORDEVA (celular→servidor 0,5 s). Desde el 1 de diciembre ninguno pasó de 6 s.
+- **Arreglo** (`nube/vento-pagos.js`): con la memoria del navegador llena, la lista de avisos pendientes no se podía guardar sin el aviso ya enviado y se volvía a mandar sin parar (el servidor lo marcaba «duplicado»: hasta 660 veces el mismo aviso). Ahora lo enviado se recuerda en memoria y sale una sola vez.
+- Prueba: `pagosequipos` paso 5e (sin el arreglo: 3 envíos en 6 s; con él: 1).
