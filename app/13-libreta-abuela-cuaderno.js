@@ -20,7 +20,15 @@
   const hablar = t => { try{ speakVoice(t); }catch(e){} };
 
   // ---------- Texto y números dichos en voz ----------
+  /* ⚡ 2.0.20 (auditoría): con un negocio grande (6.000 ventas, 60 que deben) abrir la libreta tardaba 2 s en un PC (mucho
+     más en el celular): el mismo nombre se normalizaba miles de veces. lbNorm es una función pura: se recuerda el resultado. */
+  const lbNormMemo = new Map();
   function lbNorm(s){
+    const k = String(s || ''); let v = lbNormMemo.get(k);
+    if(v === undefined){ if(lbNormMemo.size > 5000) lbNormMemo.clear(); v = lbNormCalc(k); lbNormMemo.set(k, v); }
+    return v;
+  }
+  function lbNormCalc(s){
     return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
       .replace(/\$/g, ' ')
       .replace(/(\d{1,3})(?:[.,](\d{3}))+(?!\d)/g, m => m.replace(/[.,]/g, ''))
@@ -187,7 +195,13 @@
     });
     return [...o.values()];
   }
-  const lbCanon = n => lbPersonasLib().find(x => lbNorm(x) === lbNorm(n)) || n;
+  // El nombre como está en la libreta. ⚡ 2.0.20: el índice se arma una vez y se rehace solo si la libreta cambió.
+  let lbCanonIdx = null, lbCanonK = '';
+  const lbCanon = n => {
+    const l = LB().movs, k = l.length + '|' + ((l[l.length - 1] || {}).id || '') + '|' + ((l[0] || {}).id || '');
+    if(!lbCanonIdx || lbCanonK !== k || lbCanonIdx.movs !== l){ lbCanonIdx = new Map(); lbCanonIdx.movs = l; lbCanonK = k; lbPersonasLib().forEach(x => { const y = lbNorm(x); if(!lbCanonIdx.has(y)) lbCanonIdx.set(y, x); }); }
+    return lbCanonIdx.get(lbNorm(n)) || n;
+  };
   // Una cuenta que quedó debiendo SIN nombre (ni en el pago, ni de la persona, ni de la mesa): antes todas se juntaban en
   // una sola «Sin nombre». Ahora cada una sale aparte, con su mesa, su día y su hora, y se le puede poner el nombre (✏️).
   const LB_SIN = '❓ ';
