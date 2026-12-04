@@ -1168,6 +1168,8 @@ async function authSalirPorClave(email, motivo){
   try{
     localStorage.removeItem(AUTH_SESSION_KEY);
     if(motivo === 'sesiones') sessionStorage.setItem('vento-aviso-entrada', JSON.stringify({ u: email, m: '🚪 Se cerró la sesión de ' + email + ' en todos los equipos. Tu contraseña es la misma: entra otra vez (con internet).' }));
+    // 2.0.22: la nube no aceptó renovar la sesión de este equipo (nube/vento-nube.js vigilarSesion).
+    else if(motivo === 'vencida') sessionStorage.setItem('vento-aviso-entrada', JSON.stringify({ u: email, m: '🔐 Por seguridad, la sesión de ' + email + ' en este equipo venció. Tus datos están guardados y tu contraseña es la misma: entra otra vez (con internet).' }));
     else sessionStorage.setItem('vento-clave-cambio', email);
   }catch(e){}
   location.reload();

@@ -1480,7 +1480,7 @@ let SUSCRIPCION_PRECIO_TEXTO = '';       // ej. '$59.900 al mes' (vacío = «con
 /* Configuración que publica el proveedor desde ORDEVA Admin (admin.html → «Configurar la app»): precio, días de prueba
    y de gracia, WhatsApp de soporte, anuncio para todos y negocios suspendidos. Vive en la rama «vento-config» de
    GitHub; se lee al abrir y cada hora, y se guarda para cuando no hay internet. */
-const VENTO_CFG_URL = 'https://raw.githubusercontent.com/cristhianlujan45-blip/cuentas/vento-config/vento-config.json';
+const VENTO_CFG_URL = 'https://raw.githubusercontent.com/cristhianlujan45-blip/ORDEVA/vento-config/vento-config.json';
 let ventoCfg = (() => { try{ return JSON.parse(localStorage.getItem('vento-cfg') || 'null') || {}; }catch(e){ return {}; } })();
 function ventoCfgAplicar(){
   const c = ventoCfg || {};
