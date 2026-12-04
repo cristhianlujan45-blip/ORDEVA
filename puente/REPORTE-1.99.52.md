@@ -533,3 +533,17 @@ Pedido del dueño (3-dic): «la gente pone la música por el QR pero no suena; Y
 - Sin tope, nada cambia. Los pagos no pasan por el tope: siguen igual de rápidos.
 - `window.libretaTope(persona, monto)` y `window.libretaTopeConfirmar(persona, monto)` (app/13).
 - Prueba nueva: `fiadostope219` (7). Pasan 25 pruebas de fiados, libreta, caja POS, mesas y cuadre.
+
+## 2.0.20 — Auditoría: si un archivo de la app no llega al abrir, se recupera sola
+- Hallazgo de la auditoría (4-dic), en el diagnóstico de errores. El 3-dic a las 10:26 p. m. el celular del negocio abrió
+  ORDEVA 15 minutos después de publicarse la 2.0.18 y `app/04f` no llegó. Salieron 3 errores a la vez: `mesiEl`,
+  `refreshProdCategorySelect` e `iniDomIa` «is not defined», y la app quedó a medias (productos, pedidos escritos con IA).
+  Nada la recuperaba.
+- Arreglo (`lib/vento-errores.js`): si un archivo `app/` o `lib/` de la página no carga mientras abre, se reporta
+  («No cargó X al abrir», tipo `red`) y la página se vuelve a abrir una vez. Máximo una vez cada 2 minutos, para que no se
+  quede recargando. Los módulos que se cargan después (lector de facturas…) tienen su propio manejo y no entran.
+- Diagnóstico de formatos de pago: de los «posibles pagos» que no se tomaron ahora se ve la forma del texto. El texto ya
+  llega sin nombres en mayúsculas ni números, y además se tapan los nombres escritos con mayúscula inicial y cualquier
+  número. Sirve para revisar 4 SMS que podrían ser pagos.
+- Prueba nueva: `archivofalla220` (3; sin el arreglo, 0 de 3). Pasan 14 pruebas del reporte de errores y de flujo
+  completo.
