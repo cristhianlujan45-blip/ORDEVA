@@ -418,6 +418,11 @@
   // Si no hay internet en ese momento (o el celular todavía no está registrado), queda en espera y se vuelve a mandar
   // apenas se pueda (hasta 30 min): antes se perdía y los demás equipos nunca se enteraban.
   var K_REENV = 'vento_pagos_reenvio', mandando = false;
+  // 2.0.22: los avisos que el servidor YA recibió, en memoria. Si la memoria del navegador está llena, la lista de pendientes
+  // no se podía guardar sin el aviso enviado: se volvía a mandar el mismo aviso sin parar (hasta 660 veces el mismo pago en
+  // la auditoría de pagos). El servidor no lo contaba dos veces, pero gastaba datos, batería y la nube.
+  var yaMandados = {};
+  function llaveReenv(r){ return (r.t || 0) + '|' + String(r.txt || '').length + '|' + String(r.id || '') + '|' + String(r.txt || '').slice(0, 60); }
   function cuerpoAviso(r){
     var j = { text: String(r.txt).slice(0, 1000) };
     if(r.id) j.id = String(r.id).slice(0, 160);
@@ -427,7 +432,7 @@
   }
   function mandarPendientes(){
     var l = lsGet(K_REENV, []); if(!l.length || mandando) return;
-    l = l.filter(function(r){ return Date.now() - (r.t || 0) < 30 * 60e3; });
+    l = l.filter(function(r){ return Date.now() - (r.t || 0) < 30 * 60e3 && !yaMandados[llaveReenv(r)]; });
     if(!l.length){ lsSet(K_REENV, []); return; }
     var d = miDispositivo();
     if(!d){ if(negocio() && !est.revocado) registrarDispositivo(false).catch(function(){}); lsSet(K_REENV, l); return; }
@@ -438,7 +443,13 @@
         if(res.status === 401){ est.revocado = true; mandando = false; reautorizar(); return Promise.reject(new Error('reautorizar')); }
         return res.status >= 500 ? Promise.reject(new Error('http ' + res.status)) : res;
       })
-      .then(function(){ est.servidor = true; var q = lsGet(K_REENV, []).filter(function(y){ return !(y.t === r.t && y.txt === r.txt); }); lsSet(K_REENV, q); mandando = false; if(q.length) mandarPendientes(); })
+      .then(function(){
+        est.servidor = true; yaMandados[llaveReenv(r)] = Date.now();
+        var q = lsGet(K_REENV, []).filter(function(y){ return !(y.t === r.t && y.txt === r.txt) && !yaMandados[llaveReenv(y)]; });
+        lsSet(K_REENV, q); mandando = false;
+        var ks = Object.keys(yaMandados); if(ks.length > 200) ks.forEach(function(k){ if(Date.now() - yaMandados[k] > 40 * 60e3) delete yaMandados[k]; });
+        if(q.length) mandarPendientes();
+      })
       .catch(function(){ mandando = false; });
   }
   window.ventoPagosReenviarAviso = function(txt, id, pista){
