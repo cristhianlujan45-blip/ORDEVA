@@ -15,6 +15,11 @@ public class FormatosAvisos {
         {"ingreso", "ingres"}, {"acredit", "acredit"}, {"llave", "llave|bre-?b|@llave"}, {"codigo", "c[oó]digo|clave|otp"}, {"compra", "compra|pagaste|enviaste|retir|pasaste"},
         {"recarga", "recarg"}, {"promo", "gana|premio|promo|descuento|cashback|oferta|invita|tasa|cr[eé]dito|pr[eé]stamo|cuota|meta|bolsillo|colch[oó]n"}, {"solicitud", "solicit|pedido|cobr|rechaz|program"}
     };
+    static String forma(String t) {
+        String x = t.replaceAll("\\d[\\d.,]*", "#").replaceAll("\\S+@\\S+", "@llave");
+        x = x.replaceAll("(?<![.!?:|]\\s|^)(?<=\\s)\\p{Lu}[\\p{Ll}\\p{Lu}]+", "Nombre");
+        return x.length() > 220 ? x.substring(0, 220) : x;
+    }
     public static void main(String[] a) throws Exception {
         List<String> l = Files.readAllLines(Paths.get(a[0]));
         Map<String, Integer> cuenta = new LinkedHashMap<>();
@@ -30,6 +35,10 @@ public class FormatosAvisos {
             if (pareceRecibido) posibles++;
             System.out.println((pareceRecibido ? "⚠️ POSIBLE PAGO " : "· ") + "app=" + app.replaceAll("[^\\p{L} ]", "").trim() + " veces=" + e.getValue() + " largo=" + txt.length()
                     + " claves=" + f + " reglas=" + (AvisoPago.esRecibido(todo) ? "recibido" : "no: " + AvisoPago.porQueNo(todo)));
+            // 2.0.20: de los POSIBLES pagos se muestra la FORMA del texto (ya llega sin nombres en mayúsculas ni números): además
+            // se tapan las palabras con mayúscula inicial que no abren una frase (un nombre escrito «Juan Pérez») y cualquier
+            // número que quedara. Sirve para ajustar las reglas sin ver a quién ni cuánto.
+            if (pareceRecibido) System.out.println("    forma: " + forma(txt));
             n++;
         }
         System.out.println("FORMATOS " + n + " distintos · posibles pagos que no se tomaron: " + posibles);
