@@ -547,3 +547,16 @@ Pedido del dueño (3-dic): «la gente pone la música por el QR pero no suena; Y
   número. Sirve para revisar 4 SMS que podrían ser pagos.
 - Prueba nueva: `archivofalla220` (3; sin el arreglo, 0 de 3). Pasan 14 pruebas del reporte de errores y de flujo
   completo.
+
+## 2.0.21 — Auditoría: la libreta de fiados abre 34 veces más rápido en negocios grandes
+- Hallazgo de la auditoría (4-dic), recorriendo la app con un negocio grande: 6.000 ventas, 240 fiadas a 60 clientes y 800
+  apuntes. «Mi libreta» tardaba ~2,0 s en abrir en un PC, y en el celular varias veces más. Contabilidad también tardaba,
+  porque suma lo que deben.
+- Causa: `lbCanon` (el nombre como está en la libreta) recorría y normalizaba todos los apuntes de la libreta por cada
+  nombre de cada cuenta fiada, y eso se repite varias veces por cliente.
+- Arreglo (app/13):
+  - `lbNorm` recuerda sus resultados (es una función pura; hasta 5.000 nombres).
+  - `lbCanon` usa un índice que se rehace solo cuando la libreta cambia.
+  - Resultado: 62 ms en vez de 2.220 ms, con los mismos saldos.
+- Prueba nueva: `libretarapida220` (4): rapidez, saldos exactos de los 60 clientes y que un fiado nuevo cambie el saldo
+  al instante. Sin el arreglo falla la rapidez. Pasan 26 pruebas de fiados, libreta, caja y mesas.
