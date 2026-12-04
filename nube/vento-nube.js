@@ -82,7 +82,32 @@
   function cliente(){
     if(!configurada()) return Promise.reject(new Error('Falta configurar la nube (dirección y clave pública de Supabase).'));
     if(sb) return Promise.resolve(sb);
-    return cargarSDK().then(function(){ var c = cfg(); sb = window.supabase.createClient(c.url, c.key, { auth: { persistSession: true, autoRefreshToken: true, flowType: 'implicit' } }); return sb; });
+    return cargarSDK().then(function(){ var c = cfg(); sb = window.supabase.createClient(c.url, c.key, { auth: { persistSession: true, autoRefreshToken: true, flowType: 'implicit' } }); vigilarSesion(sb); return sb; });
+  }
+  // 2.0.22: «abro ORDEVA y se queda bloqueada» (computador, 04/12): la nube no aceptó renovar la sesión guardada
+  // (/auth/v1/token → 400) y desde ahí todo salía «sin permiso» (401): los datos dejaban de sincronizar sin decir nada,
+  // se le insistía a la nube sin fin y, al vencer el permiso firmado de la licencia, salía «Sin conexión con ORDEVA».
+  // Ahora, cuando la nube da la sesión por terminada (SIGNED_OUT que no pidió la persona), se guarda todo y se vuelve a
+  // la entrada con el aviso «entra otra vez»: la contraseña es la misma. Sin internet la sesión no se da por terminada
+  // (la renovación se reintenta sola), así que esto no saca a nadie por falta de señal.
+  // conSesion: null = todavía no se sabe; false = la nube no tiene sesión de este equipo (ya en la entrada, sin sesión,
+  // no se le pregunta a la nube cada pocos segundos: cada pregunta salía «sin permiso»).
+  var saliendoAdrede = false, sesionAvisada = false, conSesion = null;
+  function sinSesion(){ return conSesion === false && !!st.email; }
+  function vigilarSesion(c){
+    try{
+      c.auth.onAuthStateChange(function(ev, sesion){
+        conSesion = !!sesion;
+        // SIGNED_OUT: la nube no aceptó renovarla. INITIAL_SESSION sin sesión: este equipo tiene la cuenta pero ninguna
+        // sesión guardada (se borró, o era de antes de la mudanza de la nube). En los dos casos hay que entrar otra vez.
+        // (En la entrada ya no hay nadie adentro: ventoSalirPorClave no hace nada y no se recarga otra vez.)
+        if(!(ev === 'SIGNED_OUT' || (ev === 'INITIAL_SESSION' && !sesion)) || saliendoAdrede || sesionAvisada || !st.email) return;
+        sesionAvisada = true;
+        var email = st.email;
+        try{ window.ventoError && window.ventoError('otro', 'La nube dio por terminada la sesión de este equipo: se pidió entrar otra vez', {}, 'sesion|vencida'); }catch(e){}
+        setTimeout(function(){ try{ if(window.ventoSalirPorClave) window.ventoSalirPorClave(email, 'vencida'); }catch(e){} }, 300);
+      });
+    }catch(e){}
   }
   function msgError(e){
     var m = String((e && (e.message || e.error_description || e.msg)) || e || '');
@@ -628,7 +653,7 @@
   function revisarNube(){
     destrabar();
     if(subiendo || bajando){ remotoPendiente = true; return; }
-    if(!st.negocio || !configurada() || document.hidden || !enSede()) return;
+    if(!st.negocio || !configurada() || document.hidden || !enSede() || sinSesion()) return;
     if(vacioPendiente()){ recuperarVacio(); return; }
     conTiempo(cliente().then(function(c){ return c.from('datos_negocio').select('version').eq('negocio_id', st.negocio.id).maybeSingle(); }), T.rpc, 'revisar')
       .then(function(r){
@@ -912,12 +937,13 @@
     clearInterval(tPoll);
     try{ if(canal && sb) sb.removeChannel(canal); }catch(e){} canal = null; canalDe = '';
     var p = st.sucio ? subir() : Promise.resolve();
+    saliendoAdrede = true;
     return p.then(function(){ return cliente(); }).then(function(c){ return c.auth.signOut(); }).catch(function(){})
       .then(function(){
         // 1.99.16: lo que queda en este equipo sigue siendo de ese negocio: se anota, para que al entrar con OTRA cuenta
         // no se mezcle con la suya ni se suba como si fuera de ella (app/04h authVinculoCuenta).
         if(st.negocio) lsSet(K_PREVIO, { id: st.negocio.id, sede: st.sede || sedeActual(), t: Date.now() });
-        st = {}; guardarSt(); pintarEstado();
+        st = {}; guardarSt(); pintarEstado(); saliendoAdrede = false;
       });
   }
   var K_PREVIO = 'vento_nube_previo';
@@ -1257,6 +1283,7 @@
     negocio: function(){ return st.negocio && configurada() ? { id: st.negocio.id, nombre: st.negocio.nombre, rol: st.negocio.rol } : null; },
     cliente: cliente, config: cfg,
     googleDisponible: googleDisponible, conGoogle: conGoogle, volvioDeGoogle: volvioDeGoogle,
+    sinSesion: sinSesion,
     crearCuenta: crearCuenta, entrarCuenta: entrarCuenta, verificarClave: verificarClave, vincular: vincular, crearNegocio: crearNegocio, conectado: conectado, salir: salir,
     codigoEntrar: codigoEntrar, entrarConCodigo: entrarConCodigo, entrarConEnlace: entrarConEnlace, celularDisponible: celularDisponible, celularUnir: celularUnir, celularConfirmar: celularConfirmar, celularDeCuenta: celularDeCuenta, celularE164: celularE164,
     msgError: msgError, codigoCorreo: codigoCorreo, enlaceClave: enlaceClave, correoDeEnlace: correoDeEnlace, claveConEnlace: claveConEnlace, soltarEnlace: soltarEnlace, verificarCorreo: verificarCorreo, nuevaClave: nuevaClave, soltarSesion: soltarSesion,

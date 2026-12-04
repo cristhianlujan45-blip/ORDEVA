@@ -29,7 +29,8 @@
   // Los avisos de PAGOS con la voz de los pagos (su volumen propio; en la app Android, aunque esté minimizada).
   function hablarPago(t){ try{ if(window.ventoDecirPago) return window.ventoDecirPago(t); }catch(e){} hablar(t); }
   function nube(){ return window.ventoNube || null; }
-  function negocio(){ var n = nube(); return n && n.negocio ? n.negocio() : null; }
+  // 2.0.22: sin sesión con la nube (venció y se está en la entrada), los pagos no le preguntan nada a la nube.
+  function negocio(){ var n = nube(); if(n && n.sinSesion && n.sinSesion()) return null; return n && n.negocio ? n.negocio() : null; }
   function etiquetaMesa(m){ try{ return window.tableLabel ? window.tableLabel(m) : 'Mesa ' + m; }catch(e){ return 'Mesa ' + m; } }
   var METODO = { NEQUI: 'Nequi', DAVIPLATA: 'DaviPlata', CARD: 'Tarjeta', PSE: 'PSE', BANCOLOMBIA_TRANSFER: 'Bancolombia', BANCOLOMBIA_QR: 'QR Bancolombia', BANCOLOMBIA: 'Bancolombia', TRANSFERENCIA: 'Transferencia', 'BRE-B': 'Bre-B' };
   var nombreMetodo = function(m){ return METODO[String(m || '').toUpperCase()] || (m ? String(m).charAt(0) + String(m).slice(1).toLowerCase() : 'Pago digital'); };
