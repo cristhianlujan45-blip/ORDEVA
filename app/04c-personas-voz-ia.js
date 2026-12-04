@@ -600,6 +600,7 @@ document.getElementById('addPaymentBtn').addEventListener('click', async ()=>{
   // «¿Quién paga?» con el nombre de una persona de la mesa: el pago queda a nombre de ella (no de la cuenta general).
   const quien = fiAscii(noteInput.value.trim()).toLowerCase();
   const persona = quien ? (t.people || []).find(x => fiAscii(String(x.name || '')).toLowerCase().trim() === quien) : null;
+  if(methodSelect.value === 'debe' && noteInput.value.trim() && window.libretaTopeConfirmar && !(await window.libretaTopeConfirmar(noteInput.value.trim(), amount))) return;   // 🚦 2.0.19
   // Lo que una persona paga de más cubre lo de los demás de la mesa (se reparte como siempre): las vueltas son solo lo
   // que pasa del saldo de TODA la mesa.
   const aj = await pagoAjustarAlSaldo(amount, methodSelect.value, tableBalance(currentTable));
@@ -1130,6 +1131,10 @@ document.getElementById('personAddPaymentBtn').addEventListener('click', async (
   }
   const t = data.tables[currentTable];
   if(!t.payments) t.payments = [];
+  if(methodSelect.value === 'debe' && window.libretaTopeConfirmar){   // 🚦 2.0.19: tope de fiado de esa persona
+    let qn = noteInput.value.trim(); if(!qn) try{ qn = String(personLookupName(t, currentPersonId) || '').trim(); }catch(e){}
+    if(qn && !(await window.libretaTopeConfirmar(qn, amount))) return;
+  }
   const aj = await pagoAjustarAlSaldo(amount, methodSelect.value, tableBalance(currentTable));
   if(!aj) return;
   amount = aj.amount;

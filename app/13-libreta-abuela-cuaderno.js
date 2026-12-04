@@ -275,6 +275,30 @@
     lbMesasDe(p).forEach(h => { const x = new Date(h.date).getTime(); if(x < t) t = x; });
     return isFinite(t) ? t : 0;
   }
+  /* 🚦 2.0.19 · Tope de fiado por persona («a Rosa máximo 50 mil»). Si un fiado nuevo lo pasa, se pregunta antes de anotarlo
+     (libreta, caja, venta rápida y cuentas de mesa); por voz se anota y se avisa. Sin tope, nada cambia. */
+  function lbTope(p){ const t = Number((LB().topes || {})[lbNorm(p) || p]); return t > 0 ? t : 0; }
+  function lbTopeInfo(p, monto){
+    p = String(p || '').trim(); const t = p ? lbTope(p) : 0; if(!t) return null;
+    const saldo = Math.max(0, lbSaldo(p)), despues = saldo + (Number(monto) || 0);
+    return { tope: t, saldo, despues, pasa: despues > t };
+  }
+  function lbTopeConfirmar(p, monto){
+    const r = lbTopeInfo(p, monto); if(!r || !r.pasa || typeof showConfirm !== 'function') return Promise.resolve(true);
+    return showConfirm({ icon: '🚦', title: String(p).replace(LB_SIN, '') + ' se pasa de su tope', message: 'Su tope de fiado es ' + plata(r.tope) + '. Ya debe ' + plata(r.saldo) + '; con ' + plata(Number(monto) || 0) + ' más quedaría debiendo ' + plata(r.despues) + '. ¿Le fías igual?', confirmText: 'Sí, fiarle igual', cancelText: 'No' }).then(ok => !!ok);
+  }
+  async function lbPonerTope(p){
+    if(typeof showPrompt !== 'function') return;
+    const t0 = lbTope(p);
+    const v = await showPrompt({ icon: '🚦', title: 'Tope de fiado de ' + p.replace(LB_SIN, ''), message: 'Lo máximo que le fías. Si un fiado nuevo lo pasa, ORDEVA te pregunta antes. Déjalo vacío para quitar el tope.', placeholder: 'Ej: 50000', inputMode: 'numeric', value: t0 ? String(t0) : '', confirmText: 'Guardar' });
+    if(v === null || v === undefined || v === false) return;
+    const n = Number(String(v).replace(/[^\d]/g, '')), l = LB(); l.topes = l.topes || {};
+    if(n > 0) l.topes[lbNorm(p) || p] = n; else delete l.topes[lbNorm(p) || p];
+    saveData(); lbPintar();
+    lbResponder(n > 0 ? '🚦 Tope de ' + p.replace(LB_SIN, '') + ': ' + plata(n) + '.' + (lbSaldo(p) > n ? ' Ya debe ' + plata(lbSaldo(p)) + ': está pasado.' : '') : '🚦 ' + p.replace(LB_SIN, '') + ' ya no tiene tope.');
+  }
+  window.libretaTope = lbTopeInfo;
+  window.libretaTopeConfirmar = lbTopeConfirmar;
   const lbDias = t => t ? Math.max(0, Math.floor((Date.now() - t) / 86400000)) : 0;
   function lbEdadHtml(p){
     const d = lbDias(lbDesde(p));
@@ -648,8 +672,9 @@
     }
     if(!(monto >= 50)) return soloSeguro ? null : { texto: '¿Cuánta plata? Di por ejemplo: «' + persona + ' me debe 20 mil».' };
     if(debe){
+      const tp = lbTopeInfo(persona, monto);
       lbAgregar('debe', persona, monto, notaProd);
-      return { texto: '📕 Anotado: ' + persona + ' te debe ' + plata(monto) + (notaProd ? ' (' + notaProd + ')' : '') + '. En total te debe ' + plata(lbSaldo(persona)) + '.' };
+      return { texto: '📕 Anotado: ' + persona + ' te debe ' + plata(monto) + (notaProd ? ' (' + notaProd + ')' : '') + '. En total te debe ' + plata(lbSaldo(persona)) + '.' + (tp && tp.pasa ? ' 🚦 Ojo: se pasó de su tope de ' + plata(tp.tope) + '.' : '') };
     }
     if(abono){
       const antes = lbSaldo(persona);
@@ -773,12 +798,18 @@
           : '👷 Anotado: le pagaste ' + plata(n) + ' a ' + nombre + '. Este mes van ' + plata(lbPagadoMes(nombre)) + '.') + (tipoForm !== 'pdeb' && met === 'transferencia' ? ' 📱 Por transferencia: no sale de la caja.' : ''));
         return;
       }
+      if(tipoForm === 'debe' && lbTopeInfo(nombre, n) && lbTopeInfo(nombre, n).pasa){
+        lbTopeConfirmar(nombre, n).then(ok => { if(!ok) return lbResponder('No se anotó el fiado de ' + nombre + '.'); const r = lbEntender(nombre + ' me debe ' + n); if(r) lbResponder(r.texto); });
+        return;
+      }
       const frase = tipoForm === 'debe' ? nombre + ' me debe ' + n : nombre + ' me pagó ' + n + (met === 'transferencia' ? ' por transferencia' : '');
       const r = lbEntender(frase); if(r) lbResponder(r.texto);
     };
     ov.addEventListener('click', e => {
       const dp = e.target.closest('.lb-deudor');
       if(dp && !e.target.closest('button')){ lbAbrirPersona = lbAbrirPersona === dp.dataset.persona ? null : dp.dataset.persona; lbPintar(); return; }
+      const tb = e.target.closest('[data-tope]');
+      if(tb){ lbPonerTope(tb.dataset.tope); return; }
       const cb = e.target.closest('[data-cobrar]');
       if(cb){ lbCobrar(cb.dataset.cobrar); return; }
       const ab = e.target.closest('[data-abono]');
@@ -882,8 +913,8 @@
       const abierto = lbAbrirPersona === p;
       const sinNombre = p.indexOf(LB_SIN) === 0;
       const nuevo = iRec >= 0 && (lbNorm(p) || p) === rec;
-      return '<div class="lb-fila lb-deudor' + (nuevo ? ' lb-nuevo' : '') + '" data-persona="' + esc2(p) + '"><span>' + (nuevo ? '<em class="lb-nuevo-t">🆕 Último fiado · ' + lbHace(recO.t) + '</em>' : '') + esc2(p) + (sinNombre ? ' <button type="button" class="btn-ghost lb-nombrar" data-nombrar="' + esc2(p) + '">✏️ ¿Quién es?</button>' : '') + '<small>' + lbEdadHtml(p) + ' · ' + (mesas ? '🍽️ ' + mesas + (mesas === 1 ? ' cuenta de mesa' : ' cuentas de mesa') + ' · ' : '') + (abierto ? 'toca para cerrar' : 'toca para ver su historial') + '</small></span><b>' + plata(s) + '</b><button type="button" class="btn-ghost" data-pagotodo="' + esc2(p) + '">✅ Pagó todo</button></div>' +
-        (abierto ? '<div class="lb-acc"><button type="button" class="btn-ghost" data-abono="' + esc2(p) + '">💵 Abonó una parte</button><button type="button" class="btn-ghost lb-wa" data-cobrar="' + esc2(p) + '">💬 Cobrar por WhatsApp</button></div>' : '') +
+      return '<div class="lb-fila lb-deudor' + (nuevo ? ' lb-nuevo' : '') + '" data-persona="' + esc2(p) + '"><span>' + (nuevo ? '<em class="lb-nuevo-t">🆕 Último fiado · ' + lbHace(recO.t) + '</em>' : '') + esc2(p) + (sinNombre ? ' <button type="button" class="btn-ghost lb-nombrar" data-nombrar="' + esc2(p) + '">✏️ ¿Quién es?</button>' : '') + '<small>' + lbEdadHtml(p) + (lbTope(p) ? ' · <i class="lb-tope' + (s > lbTope(p) ? ' lb-tope-pasa' : s >= lbTope(p) * 0.8 ? ' lb-tope-casi' : '') + '">🚦 ' + (s > lbTope(p) ? 'pasó su tope de ' : 'tope ') + plata(lbTope(p)) + '</i>' : '') + ' · ' + (mesas ? '🍽️ ' + mesas + (mesas === 1 ? ' cuenta de mesa' : ' cuentas de mesa') + ' · ' : '') + (abierto ? 'toca para cerrar' : 'toca para ver su historial') + '</small></span><b>' + plata(s) + '</b><button type="button" class="btn-ghost" data-pagotodo="' + esc2(p) + '">✅ Pagó todo</button></div>' +
+        (abierto ? '<div class="lb-acc"><button type="button" class="btn-ghost" data-abono="' + esc2(p) + '">💵 Abonó una parte</button><button type="button" class="btn-ghost lb-wa" data-cobrar="' + esc2(p) + '">💬 Cobrar por WhatsApp</button><button type="button" class="btn-ghost" data-tope="' + esc2(p) + '">🚦 ' + (lbTope(p) ? 'Tope ' + plata(lbTope(p)) : 'Ponerle tope') + '</button></div>' : '') +
         (abierto ? lbCuentasHtml(p) : '') +
         (abierto ? '<div class="lb-hist">' + lbHistorial(p).map(e => '<div class="lb-ev"><span>' + e.t + (e.d && e.d !== 'todo' ? ' · ' + esc2(e.d) : e.d === 'todo' ? ' (todo)' : '') + '<small>' + new Date(e.f).toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</small></span><b>' + plata(e.m) + '</b></div>').join('') + '</div>' : '');
     }).join('') : '<div class="lb-vacio">Nadie te debe nada 🎉</div>');
@@ -983,7 +1014,7 @@
     '.lb-met{display:flex;gap:8px}.lb-met[hidden]{display:none!important}.lb-met button{flex:1;min-height:46px;padding:10px 6px;border-radius:12px;border:2px solid var(--line,#555);background:transparent;color:inherit;font:700 16px system-ui;cursor:pointer}.lb-met button.on{border-color:var(--accent,#7c3aed);background:color-mix(in srgb,var(--accent,#7c3aed) 18%,transparent)}.lb-b{padding:16px 6px;border-radius:14px;border:2px solid var(--line,#555);background:transparent;color:inherit;font:700 16px system-ui;line-height:1.25;cursor:pointer}' +
     '.lb-debe{border-color:#c0392b}.lb-abono{border-color:#27ae60}.lb-emp{border-color:#2980b9}.lb-prov{border-color:#8e44ad}.lb-pdeb{border-color:#d35400}' +
     '.lb-form{padding:12px;border-radius:14px;background:rgba(127,127,127,.12);display:flex;flex-direction:column;gap:8px}.lb-form[hidden]{display:none!important}' +
-    '.lb-edad{font-style:normal}.lb-edad-15{color:#e67e22;font-weight:700}.lb-edad-30{color:#e74c3c;font-weight:800}' +
+    '.lb-tope{font-style:normal}.lb-tope-casi{color:#e67e22;font-weight:700}.lb-tope-pasa{color:#e74c3c;font-weight:800}.lb-acc{flex-wrap:wrap}.lb-edad{font-style:normal}.lb-edad-15{color:#e67e22;font-weight:700}.lb-edad-30{color:#e74c3c;font-weight:800}' +
     '.lb-viejos{margin:0 0 8px;padding:10px 12px;border-radius:12px;border:1px solid #e74c3c;background:rgba(231,76,60,.10);font-size:14.5px;font-weight:700}.lb-viejos[hidden]{display:none}' +
     '.lb-acc{display:flex;gap:6px;margin:4px 0 8px 10px}.lb-acc .btn-ghost{flex:1;min-height:46px;margin:0;font-size:14px}.lb-acc .lb-wa{border-color:#25d366}.lb-form-t{font-weight:700;font-size:17px}' +
     '.lb-form input{font-size:20px!important;padding:12px!important}.lb-form-a{display:flex;gap:8px}.lb-form-a button{flex:1;padding:14px;font-size:18px}' +
