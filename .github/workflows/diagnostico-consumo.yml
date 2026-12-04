@@ -46,5 +46,11 @@ jobs:
           echo "== Por hora y código de respuesta (402 = bloqueado por el plan)"
           consulta "select toStartOfHour(timestamp) hora, log_attributes['response.status_code'] codigo, count() veces
                     from logs where source = 'edge_logs' group by hora, codigo order by hora desc, veces desc limit 60"
+          echo "== Respuestas con error de las últimas 6 h (ruta, código, navegador; sin datos)"
+          consulta "select toStartOfFifteenMinutes(timestamp) cuarto, replaceRegexpAll(log_attributes['request.path'], '[0-9a-f]{8}-[0-9a-f-]{27}|[A-Za-z0-9_-]{30,}', ':id') ruta,
+                    log_attributes['request.method'] metodo, log_attributes['response.status_code'] codigo,
+                    substring(log_attributes['request.headers.user_agent'], 1, 45) navegador, count() veces
+                    from logs where source = 'edge_logs' and timestamp > now() - interval 6 hour and toUInt16OrZero(log_attributes['response.status_code']) >= 400
+                    group by cuarto, ruta, metodo, codigo, navegador order by cuarto desc limit 60"
           echo "== Qué campos trae un registro (para buscar el tamaño)"
           consulta "select mapKeys(log_attributes) campos from logs where source = 'edge_logs' limit 1"
