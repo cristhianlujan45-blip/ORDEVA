@@ -502,3 +502,19 @@ Pedido del dueño (3-dic): «la gente pone la música por el QR pero no suena; Y
 - Prueba nueva: `musicacuentas217` (4). Revisa que se pida elegir la cuenta, que salga el aviso de comercial y que, al cerrar
   y volver a abrir ORDEVA, el TV siga conectado sin poner el código otra vez y le llegue la canción. Las 2 primeras partes
   fallan sin el arreglo.
+
+## 2.0.18 — Fiados: desde cuándo deben, cobrar por WhatsApp y abono rápido
+- «Mejórame el sistema de fiados» (4-dic).
+- Arreglo: en la libreta, el cuadro «Nombre / ¿Cuánta plata?» salía siempre abierto y sin título (el `display:flex` le
+  ganaba a `hidden`). Si se escribía ahí y se tocaba «Guardar» sin escoger un botón, se anotaba como un PAGO. También
+  empujaba «Me deben» fuera de la pantalla. Ahora sale cerrado.
+- Nuevo: cada persona dice desde cuándo debe: la fecha del fiado más viejo sin pagar, con los pagos tapando primero lo más
+  viejo; las cuentas de mesa cuentan con su día. Pasa a naranja después de 15 días y a rojo después de 30. Arriba de
+  «Me deben» sale cuántos deben hace más de 30 días y cuánto suman (`lbDesde`, app/13).
+- Nuevo: al abrir a una persona, «💬 Cobrar por WhatsApp» abre su chat con un mensaje amable: el saludo del negocio, lo que
+  debe, el detalle de fiados y abonos y, si el negocio tiene llave de pago, la llave. La primera vez pide el celular y lo
+  guarda en la libreta (`libreta.tel`); también usa el de un cliente frecuente con el mismo nombre. El mensaje solo se
+  manda si el dueño lo envía en WhatsApp.
+- Nuevo: «💵 Abonó una parte» abre el cuadro del pago con su nombre ya puesto.
+- Prueba nueva: `fiadoscobrar218` (11; sin el arreglo: 1 bien, 2 mal y se detiene). Pasan 16 pruebas de fiados, libreta,
+  caja y cuadre.
