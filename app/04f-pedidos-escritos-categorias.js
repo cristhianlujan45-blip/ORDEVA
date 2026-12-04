@@ -154,6 +154,7 @@ document.getElementById('qsChargeBtn').addEventListener('click', async ()=>{
   const method = document.getElementById('qsMethod').value;
   const deudor = (document.getElementById('qsDebeName').value || '').trim() || (isDom && cliente ? cliente : '');
   if(method === 'debe' && !deudor){ showToast('⚠️ Escribe quién queda debiendo.'); return; }
+  if(method === 'debe' && window.libretaTopeConfirmar && !(await window.libretaTopeConfirmar(deudor, total))) return;   // 🚦 2.0.19: tope de fiado
   // 🛵 1.86.0: si otro equipo ya facturó este domicilio (llegó a todos), no se factura dos veces.
   // 1.95.4 (auditoría Y3): antes de mirar, se traen los datos de la nube (máximo 4 s; sin internet sigue con lo que hay):
   // si dos equipos lo facturaban casi a la vez, los dos lo veían «pendiente».

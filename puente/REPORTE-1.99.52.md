@@ -518,3 +518,18 @@ Pedido del dueño (3-dic): «la gente pone la música por el QR pero no suena; Y
 - Nuevo: «💵 Abonó una parte» abre el cuadro del pago con su nombre ya puesto.
 - Prueba nueva: `fiadoscobrar218` (11; sin el arreglo: 1 bien, 2 mal y se detiene). Pasan 16 pruebas de fiados, libreta,
   caja y cuadre.
+
+## 2.0.19 — Fiados: tope por persona
+- Sigue «Mejórame el sistema de fiados» (4-dic; el dueño dijo «Continúa» a la propuesta del tope).
+- En la libreta, al abrir a una persona: «🚦 Ponerle tope» (lo máximo que se le fía; vacío = sin tope). Se guarda en
+  `libreta.topes`, por nombre sin tildes ni mayúsculas. La fila muestra «🚦 tope $X»: en naranja desde el 80 % y en rojo
+  «pasó su tope de $X» cuando se pasa.
+- Si un fiado nuevo pasa el tope, se pregunta antes de anotarlo («Sí, fiarle igual» / «No»). Pasa en:
+  - el botón «Alguien me debe» de la libreta;
+  - la caja POS (📝 Queda debiendo);
+  - la venta rápida y domicilios fiados;
+  - el pago «debe» de la cuenta de una mesa y de una persona de la mesa.
+- Por voz se anota como siempre y se avisa: «🚦 Ojo: se pasó de su tope de $X».
+- Sin tope, nada cambia. Los pagos no pasan por el tope: siguen igual de rápidos.
+- `window.libretaTope(persona, monto)` y `window.libretaTopeConfirmar(persona, monto)` (app/13).
+- Prueba nueva: `fiadostope219` (7). Pasan 25 pruebas de fiados, libreta, caja POS, mesas y cuadre.
