@@ -586,3 +586,21 @@ Pedido del dueño (3-dic): «la gente pone la música por el QR pero no suena; Y
   - Las secciones se ven como tarjetas y los botones con su color suave.
 - Se guarda en `data.libreta.clientes` y `data.libreta.ocultos` (se sincroniza entre equipos como el resto de la libreta). No se cambió ni borró ningún dato existente.
 - Prueba nueva `clientes224` (24): lista, crear, no repetir, editar (también en las cuentas de mesa), no quitar a quien debe, quitar/devolver/volver solo, lista al fiar en la mesa, en el pago de una persona, en «Cobrar» y en venta rápida, nombres raros, 300 clientes en menos de 1,5 s.
+
+## 2.0.25 — Libreta ordenada: «se ve todo muy acumulado»
+- **Pedido del dueño** (5-dic, con capturas del celular): los nombres de quien debe salían en una columna angosta, una palabra por línea («Último / fiado · / hoy…»). Los 5 botones grandes, los ejemplos y la calculadora llenaban la primera pantalla, y todas las listas iban una tras otra.
+- **Arriba, lo de todos los días:**
+  - Micrófono más bajito y ejemplos plegados en «💡 ¿Qué le puedo decir?».
+  - Solo 2 botones grandes: «📕 Alguien me debe» y «✅ Me pagaron».
+  - Lo demás en 4 fichas pequeñas: Pagué a empleado · Pagué a proveedor · Le debo a proveedor · Calculadora.
+- **Pestañas** «📕 Me deben · 👥 Clientes · 💼 Pagos · 🕘 Últimos»:
+  - Se ve una sola lista a la vez.
+  - Las pestañas se quedan pegadas arriba al bajar y muestran cuántos deben y cuántos clientes hay.
+  - Recuerda la última pestaña abierta.
+- **Fila de quien debe:**
+  - El nombre va grande y con todo el ancho; a la derecha, cuánto debe y «✅ Pagó».
+  - «🆕 Último fiado» es una etiqueta pequeña con una franja naranja, en vez del recuadro gris.
+  - Ya no dice «toca para ver su historial» (lo indica la flechita ▾).
+  - Al abrir a una persona, sus botones salen pegados a su fila.
+- **Arreglo:** decía «🍽️ 1 cuenta de cuenta». En los negocios que llaman «cuenta» a la mesa, la palabra «mesa» se cambiaba sola. Ahora dice «🍽️ 1 cuenta».
+- Prueba nueva `libretaorden225` (11): botones y fichas, pestañas a la vista sin bajar, una sola lista por pestaña, contadores, el nombre con más de la mitad del ancho en una línea (celular de 360 px), nada se sale con letra grande. `clientes224` ahora abre la pestaña «Clientes».
