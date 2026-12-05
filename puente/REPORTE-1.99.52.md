@@ -622,3 +622,8 @@ Pedido del dueño (3-dic): «la gente pone la música por el QR pero no suena; Y
   - Respeta el tope de fiado (🚦 pregunta antes) y no guarda sin nombre.
 - **«Alguien me debe»** acepta sumas («5000+3.000»). El teclado del celular trae el «+».
 - Prueba nueva `sumar227` (12).
+- Revisión de errores reales (48 h, `diagnostico-errores` y `diagnostico-formatos`):
+  - De 45 avisos de banco que no se tomaron, ninguno era un pago real. Los 5 «posibles» eran publicidad o el pago de una factura de servicios del dueño.
+  - Siguen 68 cierres «por falta de memoria» y ~765 reconexiones de la lectura de avisos en el Xiaomi: es la restricción de batería del celular (pendiente del dueño: «sin restricciones» y autoinicio).
+  - Los errores de JavaScript que aparecen son de la 2.0.18 (ya corregidos).
+- Pasan 14 pruebas: sumar227, clientes224, libretaorden225, libreta, fiados*, libretacaja1955, libretanombres1942, libretarapida220, cuadrefiados1946, ventasfiados, ventarapida1959, diseno199.
