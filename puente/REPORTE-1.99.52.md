@@ -638,3 +638,13 @@ Pedido del dueño (3-dic): «la gente pone la música por el QR pero no suena; Y
   - `sumar227` (16): pasos 9 (voz solo en modo fácil) y 10 (productos del inventario al fiar; la cerveza baja de 7 a 6).
   - `fiadoscobrar218` ahora mira la ventana que pide el celular, no cualquier campo de la pantalla: antes un buscador nuevo la hacía fallar o pasar sin razón.
   - Pasan clientes224, libretaorden225, libreta, fiadosnombres, fiadoscobrar218, fiadostope219, libretacaja1955, libretanombres1942, diseno199 y ordeva2pantallas.
+
+## 2.0.29 · Libreta rediseñada (menos amontonada)
+Pedido: «que la libreta de los fiados quede bien diseñada y muy fácil de manejar, que no sea amontonada».
+- Arriba, grande: **«Te deben $X»**, con cuántas personas, cuántas llevan más de 30 días y lo que tú debes a proveedores. Al tocarlo lleva a «Me deben». Sin deudas dice «Nadie te debe · ¡Todo está pagado!».
+- Los 2 botones principales tienen color lleno: rojo «Alguien me debe» y verde «Me pagaron». Las otras 4 acciones (empleado, proveedor, le debo, calculadora) quedan en una sola fila de íconos, sin cajas.
+- Las listas ya no van dentro de otra caja, y en «Me deben» no se repite el título.
+- Clientes: cada fila tiene solo ➕ (sumarle) y ⋯. Editar y Quitar están dentro de ⋯.
+- Los números se alinean (cifras del mismo ancho), el foco del teclado se ve y se respeta «reducir movimiento».
+- El tema ORDEVA pisaba los colores; ahora las reglas ganan.
+- Prueba nueva: `libretadiseno229` (10 pasos). Pasaron también 16 pruebas de libreta y fiados, incluida letra grande a 360 px.
