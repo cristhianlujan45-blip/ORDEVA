@@ -36,7 +36,7 @@ const BASE = process.env.VENTO_BASE || 'http://localhost:8765';
         { id: 'd', tipo: 'emp', persona: 'Juancho', monto: 50000, fecha: ahora },
         { id: 'e', tipo: 'pdeb', persona: 'Postobón', monto: 80000, fecha: ahora } ] };
       data.history.push({ id: 'h1', table: 2, date: ahora, total: 30000, debt: 30000, items: [], payments: [{ note: 'Camila', amount: 30000, method: 'debe' }] });
-      saveData(); libretaAbrir(); });
+      saveData(); libretaAbrir(); libretaPestana('clientes'); });
     await p.waitForTimeout(400);
     const ventana = async (si, valor) => { const k = valor !== undefined ? 'prompt' : 'confirm';
       await p.waitForSelector('#' + k + 'Overlay.show', { timeout: 4000 });
@@ -141,7 +141,7 @@ const BASE = process.env.VENTO_BASE || 'http://localhost:8765';
     const s8c = await p.evaluate(() => ({ h: (data.history.find(h => h.table === 4) || {}).person, s: libretaSaldo('Rosa') }));
     chk('8b. Tocar a Rosa y «Guardar fiado»: la cuenta queda a su nombre y ahora debe $60.000', s8c.h === 'Rosa' && s8c.s === 60000, s8c);
     // 9
-    await p.evaluate(() => { document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')); libretaAbrir(); });
+    await p.evaluate(() => { document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')); libretaAbrir(); libretaPestana('clientes'); });
     await p.click('#lbCliNuevo'); await ventana(true, '<img src=x onerror=window.__xss=1>Ana'); await ventana(true, '');
     const s9 = await p.evaluate(() => ({ xss: !!window.__xss, img: document.querySelectorAll('#lbClientes img').length, n: [...document.querySelectorAll('#lbClientes .lb-cli')].some(f => /Ana$/.test(f.dataset.n)) }));
     chk('9. Un nombre con signos raros se muestra como texto (no rompe nada)', !s9.xss && s9.img === 0 && s9.n, s9);

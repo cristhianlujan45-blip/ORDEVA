@@ -834,6 +834,7 @@
   const lbTelVer = t => /^3\d{9}$/.test(t) ? t.slice(0, 3) + ' ' + t.slice(3, 6) + ' ' + t.slice(6) : t;
   function lbClientesHtml(){
     const cs = lbClientes(), deben = cs.filter(c => c.saldo > 0).length;
+    { const tb = $l('lbTabCli'); if(tb) tb.textContent = cs.length ? String(cs.length) : ''; }
     $l('lbTotCli').textContent = cs.length ? cs.length + (cs.length === 1 ? ' cliente' : ' clientes') + (deben ? ' · ' + deben + ' deben' : '') : '';
     const ini = p => esc2((String(p).trim().match(/\p{L}|\d/u) || ['?'])[0].toUpperCase());
     $l('lbClientes').innerHTML = cs.length ? '<div class="lb-vacio" id="lbCliNada" hidden>No hay nadie con ese nombre. Toca «➕ Nuevo» para crearlo.</div>' + cs.map(c =>
@@ -906,17 +907,26 @@
   document.addEventListener('change', e => { if(e.target && /^((person)?[pP]aymentMethod|qsMethod)$/.test(e.target.id || '')) setTimeout(lbSelSync, 0); });
 
   // ---------- Pantalla ----------
+  // 🗂️ 2.0.25: una sola lista a la vista (Me deben · Clientes · Pagos · Últimos). Se recuerda la última mientras la app esté abierta.
+  let lbTab = 'deben';
+  function lbPestana(t){
+    lbTab = t; const m = document.querySelector('#libretaOverlay .lb-modal'); if(!m) return;
+    m.dataset.tab = t;
+    m.querySelectorAll('.lb-tabs [data-tab]').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+  }
+  window.libretaPestana = lbPestana;
   function lbCrear(){
     if($l('libretaOverlay')) return;
     const ov = document.createElement('div');
     ov.className = 'overlay'; ov.id = 'libretaOverlay';
     ov.innerHTML = '<div class="modal lb-modal"><div class="modal-title-row"><h2>📒 Mi libreta</h2><button class="rename-table-btn" id="lbCerrar" title="Cerrar">✕</button></div>' +
       '<button type="button" class="lb-mic" id="lbMic">🎤 Toca y habla</button>' +
-      '<div class="lb-ej">Di, por ejemplo: «Juan me debe 20 mil» · «Juan me pagó 10 mil»<details class="lb-ej-mas"><summary>Ver más ejemplos</summary>«Agrégame a la lista negra 30 mil para Julián» · «Julián quedó debiendo 30 mil»<br>«Saca a Pedro de la lista negra» (pagó todo)<br>«Le pagué a Pedro 50 mil» · «¿Quién me debe?»<br>«Le pagué a Postobón 200 mil» · «Le debo a Alpina 80 mil» · «¿Cuánto le debo a los proveedores?»<br>«Cuánto es 20 mil más 15 mil» (cuenta suelta)<br>«Súmame 13.400», y después «súmame 15.200» (se va sumando solo)<br>«Cuánto llevo» · «Réstame» o «corrige» (si algo quedó mal)</details></div>' +   // 1.99.4: solo 2 ejemplos a la vista, el resto plegado (auditoría de diseño, hallazgo 20)
+      '<div class="lb-ej"><details class="lb-ej-mas"><summary>💡 ¿Qué le puedo decir?</summary>«Juan me debe 20 mil» · «Juan me pagó 10 mil»<br>«Agrégame a la lista negra 30 mil para Julián» · «Julián quedó debiendo 30 mil»<br>«Saca a Pedro de la lista negra» (pagó todo)<br>«Le pagué a Pedro 50 mil» · «¿Quién me debe?»<br>«Le pagué a Postobón 200 mil» · «Le debo a Alpina 80 mil» · «¿Cuánto le debo a los proveedores?»<br>«Cuánto es 20 mil más 15 mil» (cuenta suelta)<br>«Súmame 13.400», y después «súmame 15.200» (se va sumando solo)<br>«Cuánto llevo» · «Réstame» o «corrige» (si algo quedó mal)</details></div>' +   // 2.0.25: todo plegado (antes ocupaba media pantalla)
       '<div class="lb-resp" id="lbRespuesta" hidden></div>' +
-      '<div class="lb-btns"><button type="button" class="lb-b lb-debe" data-t="debe">📕 Alguien<br>me debe</button><button type="button" class="lb-b lb-abono" data-t="abono">✅ Me<br>pagaron</button><button type="button" class="lb-b lb-emp" data-t="emp">👷 Pagué a un<br>empleado</button>' +
-      '<button type="button" class="lb-b lb-prov" data-t="prov">📦 Pagué a un<br>proveedor</button><button type="button" class="lb-b lb-pdeb" data-t="pdeb">🧾 Le debo a un<br>proveedor</button></div>' +
-      '<button type="button" class="lb-calc-btn" id="lbCalcAbrir">🧮 Calculadora</button>' +
+      // 🗂️ 2.0.25 («se ve todo muy acumulado»): 2 botones grandes para lo de todos los días y fichas pequeñas para lo demás.
+      '<div class="lb-btns"><button type="button" class="lb-b lb-debe" data-t="debe"><i>📕</i>Alguien me debe</button><button type="button" class="lb-b lb-abono" data-t="abono"><i>✅</i>Me pagaron</button></div>' +
+      '<div class="lb-chips"><button type="button" class="lb-b lb-chip lb-emp" data-t="emp" title="Pagué a un empleado">👷 Pagué a empleado</button><button type="button" class="lb-b lb-chip lb-prov" data-t="prov" title="Pagué a un proveedor">📦 Pagué a proveedor</button>' +
+      '<button type="button" class="lb-b lb-chip lb-pdeb" data-t="pdeb" title="Le debo a un proveedor">🧾 Le debo a proveedor</button><button type="button" class="lb-chip lb-calc-btn" id="lbCalcAbrir">🧮 Calculadora</button></div>' +
       '<div class="lb-calc" id="lbCalcBox" hidden>' +
       '<div class="lb-calc-pant" id="lbCalcPant">0</div>' +
       '<div class="lb-calc-grid">' +
@@ -932,21 +942,25 @@
       // 1.99.55: cómo se pagó (el efectivo entra o sale de la caja; la transferencia no)
       '<div class="lb-met" id="lbMet" hidden><button type="button" data-met="efectivo" class="on">💵 Efectivo</button><button type="button" data-met="transferencia">📱 Transferencia</button></div>' +
       '<div class="lb-form-a"><button type="button" class="btn-close" id="lbFormNo">Cancelar</button><button type="button" class="btn-primary" id="lbFormSi">Guardar</button></div></div>' +
-      '<div class="lb-sec"><div class="lb-sec-t">📕 Me deben <b id="lbTotDeben"></b></div>' +
+      '<div class="lb-tabs" role="tablist"><button type="button" role="tab" data-tab="deben"><i>📕</i>Me deben<em id="lbTabDeben"></em></button><button type="button" role="tab" data-tab="clientes"><i>👥</i>Clientes<em id="lbTabCli"></em></button>' +
+      '<button type="button" role="tab" data-tab="pagos"><i>💼</i>Pagos</button><button type="button" role="tab" data-tab="ultimos"><i>🕘</i>Últimos</button></div>' +
+      '<div class="lb-sec" data-tab="deben"><div class="lb-sec-t">📕 Me deben <b id="lbTotDeben"></b></div>' +
       // 1.99.42 · Con muchos que deben, buscar a uno por su nombre (antes había que bajar toda la lista: «no aparece Camila»).
       '<input type="search" id="lbBuscarDeben" class="lb-buscar" placeholder="🔎 Buscar quién me debe" aria-label="Buscar quién me debe" autocomplete="off" hidden>' +
       '<div class="lb-viejos" id="lbViejos" hidden></div><div id="lbDeben"></div></div>' +
       // 👥 2.0.24: todos los clientes (los que deben y los que están al día): crear, editar, quitar.
-      '<div class="lb-sec lb-cli-sec"><div class="lb-sec-t">👥 Mis clientes <b id="lbTotCli"></b></div>' +
+      '<div class="lb-sec lb-cli-sec" data-tab="clientes"><div class="lb-sec-t">👥 Mis clientes <b id="lbTotCli"></b></div>' +
       '<div class="lb-cli-top"><input type="search" id="lbBuscarCli" class="lb-buscar" placeholder="🔎 Buscar cliente" aria-label="Buscar cliente" autocomplete="off" hidden><button type="button" class="btn-primary lb-cli-nuevo" id="lbCliNuevo">➕ Nuevo cliente</button></div>' +
       '<div id="lbClientes" class="lb-cli-lista"></div><div id="lbQuitados"></div></div>' +
-      '<div class="lb-sec"><div class="lb-sec-t">👷 Pagos a empleados este mes <b id="lbTotEmp"></b></div><div id="lbEmp"></div></div>' +
-      '<div class="lb-sec"><div class="lb-sec-t">🧾 Le debo a proveedores <b id="lbTotDebo"></b></div><div id="lbDebo"></div></div>' +
-      '<div class="lb-sec"><div class="lb-sec-t">📦 Pagado a proveedores este mes <b id="lbTotProv"></b></div><div id="lbProv"></div></div>' +
-      '<div class="lb-sec"><div class="lb-sec-t">🕘 Lo último que anoté</div><div id="lbMovs"></div></div></div>';
+      '<div class="lb-sec" data-tab="pagos"><div class="lb-sec-t">👷 Pagos a empleados este mes <b id="lbTotEmp"></b></div><div id="lbEmp"></div></div>' +
+      '<div class="lb-sec" data-tab="pagos"><div class="lb-sec-t">🧾 Le debo a proveedores <b id="lbTotDebo"></b></div><div id="lbDebo"></div></div>' +
+      '<div class="lb-sec" data-tab="pagos"><div class="lb-sec-t">📦 Pagado a proveedores este mes <b id="lbTotProv"></b></div><div id="lbProv"></div></div>' +
+      '<div class="lb-sec" data-tab="ultimos"><div class="lb-sec-t">🕘 Lo último que anoté</div><div id="lbMovs"></div></div></div>';
     document.body.appendChild(ov);
     ov.addEventListener('click', e => { if(e.target === ov) ov.classList.remove('show'); });
     $l('lbCerrar').onclick = () => ov.classList.remove('show');
+    ov.querySelector('.lb-tabs').onclick = e => { const t = e.target.closest('[data-tab]'); if(t) lbPestana(t.dataset.tab); };
+    lbPestana(lbTab);
     let tipoForm = null;
     ov.querySelectorAll('.lb-b').forEach(b => b.onclick = () => {
       tipoForm = b.dataset.t;
@@ -1121,6 +1135,7 @@
     const d = lbDeudores();
     const recO = lbReciente(d), rec = recO ? recO.k : '', iRec = rec ? d.findIndex(x => (lbNorm(x[0]) || x[0]) === rec) : -1;
     if(iRec > 0) d.unshift(d.splice(iRec, 1)[0]);
+    { const tb = $l('lbTabDeben'); if(tb) tb.textContent = d.length ? String(d.length) : ''; }
     $l('lbTotDeben').textContent = d.length ? plata(d.reduce((s, x) => s + x[1], 0)) + ' · ' + d.length + (d.length === 1 ? ' persona' : ' personas') : '';
     { const v = d.filter(x => lbDias(lbDesde(x[0])) > 30), el = $l('lbViejos');
       if(el){ el.hidden = !v.length; el.textContent = v.length ? '⏰ ' + v.length + (v.length === 1 ? ' persona debe' : ' personas deben') + ' hace más de 30 días: ' + plata(v.reduce((a, x) => a + x[1], 0)) + '. Toca su nombre y «💬 Cobrar por WhatsApp».' : ''; } }
@@ -1131,7 +1146,13 @@
       const abierto = lbAbrirPersona === p;
       const sinNombre = p.indexOf(LB_SIN) === 0;
       const nuevo = iRec >= 0 && (lbNorm(p) || p) === rec;
-      return '<div class="lb-fila lb-deudor' + (nuevo ? ' lb-nuevo' : '') + '" data-persona="' + esc2(p) + '"><span>' + (nuevo ? '<em class="lb-nuevo-t">🆕 Último fiado · ' + lbHace(recO.t) + '</em>' : '') + esc2(p) + (sinNombre ? ' <button type="button" class="btn-ghost lb-nombrar" data-nombrar="' + esc2(p) + '">✏️ ¿Quién es?</button>' : '') + '<small>' + lbEdadHtml(p) + (lbTope(p) ? ' · <i class="lb-tope' + (s > lbTope(p) ? ' lb-tope-pasa' : s >= lbTope(p) * 0.8 ? ' lb-tope-casi' : '') + '">🚦 ' + (s > lbTope(p) ? 'pasó su tope de ' : 'tope ') + plata(lbTope(p)) + '</i>' : '') + ' · ' + (mesas ? '🍽️ ' + mesas + (mesas === 1 ? ' cuenta de mesa' : ' cuentas de mesa') + ' · ' : '') + (abierto ? 'toca para cerrar' : 'toca para ver su historial') + '</small></span><b>' + plata(s) + '</b><button type="button" class="btn-ghost" data-pagotodo="' + esc2(p) + '">✅ Pagó todo</button></div>' +
+      const meta = [lbEdadHtml(p)];
+      if(lbTope(p)) meta.push('<i class="lb-tope' + (s > lbTope(p) ? ' lb-tope-pasa' : s >= lbTope(p) * 0.8 ? ' lb-tope-casi' : '') + '">🚦 ' + (s > lbTope(p) ? 'pasó su tope de ' : 'tope ') + plata(lbTope(p)) + '</i>');
+      if(mesas) meta.push('🍽️ ' + mesas + (mesas === 1 ? ' cuenta' : ' cuentas'));
+      // 🗂️ 2.0.25: el nombre con todo el ancho; a la derecha cuánto debe y «Pagó todo» (antes el nombre quedaba en una columna angosta)
+      return '<div class="lb-fila lb-deudor' + (nuevo ? ' lb-nuevo' : '') + (abierto ? ' lb-abierto' : '') + '" data-persona="' + esc2(p) + '"><span class="lb-d-info">' + (nuevo ? '<em class="lb-nuevo-t">🆕 Último fiado · ' + lbHace(recO.t) + '</em>' : '') +
+        '<strong class="lb-d-n">' + esc2(p) + '</strong>' + (sinNombre ? ' <button type="button" class="btn-ghost lb-nombrar" data-nombrar="' + esc2(p) + '">✏️ ¿Quién es?</button>' : '') + '<small>' + meta.join(' · ') + '</small></span>' +
+        '<span class="lb-d-der"><b>' + plata(s) + '</b><button type="button" class="lb-pagotodo" data-pagotodo="' + esc2(p) + '" title="Pagó todo lo que debe" aria-label="' + esc2(p.replace(LB_SIN, '')) + ' pagó todo">✅ Pagó</button></span><i class="lb-chev" aria-hidden="true">' + (abierto ? '▴' : '▾') + '</i></div>' +
         (abierto ? '<div class="lb-acc"><button type="button" class="btn-ghost" data-abono="' + esc2(p) + '">💵 Abonó una parte</button><button type="button" class="btn-ghost lb-wa" data-cobrar="' + esc2(p) + '">💬 Cobrar por WhatsApp</button><button type="button" class="btn-ghost" data-tope="' + esc2(p) + '">🚦 ' + (lbTope(p) ? 'Tope ' + plata(lbTope(p)) : 'Ponerle tope') + '</button></div>' : '') +
         (abierto ? lbCuentasHtml(p) : '') +
         (abierto ? '<div class="lb-hist">' + lbHistorial(p).map(e => '<div class="lb-ev"><span>' + e.t + (e.d && e.d !== 'todo' ? ' · ' + esc2(e.d) : e.d === 'todo' ? ' (todo)' : '') + '<small>' + new Date(e.f).toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</small></span><b>' + plata(e.m) + '</b></div>').join('') + '</div>' : '');
@@ -1262,6 +1283,27 @@
     '.lb-sel-c{display:flex;flex-direction:column;align-items:flex-start;min-height:44px;max-width:100%;padding:6px 10px;border-radius:12px;border:1px solid var(--line,#4446);background:var(--card,rgba(127,127,127,.08));color:inherit;cursor:pointer;text-align:left;font:inherit}' +
     '.lb-sel-c b{font-size:14px;overflow-wrap:anywhere}.lb-sel-c small{font-size:11.5px;opacity:.8}.lb-sel-c.debe small{color:#e74c3c;opacity:1;font-weight:700}.lb-sel-c.on{border:2px solid var(--accent,#7c3aed);background:color-mix(in srgb,var(--accent,#7c3aed) 16%,transparent)}' +
     '.lb-sel-nuevo{border-style:dashed}.lb-sel-nada{font-size:13px;opacity:.85;padding:6px 2px;align-self:center}.lb-sel-info{margin-top:6px;font-size:13px;font-weight:700}' +
+    /* 🗂️ 2.0.25 · «Se ve todo muy acumulado»: arriba lo de todos los días, pestañas, filas con aire */
+    '.lb-modal{padding:16px 14px 18px}.lb-modal .modal-title-row{margin-bottom:6px}' +
+    '.lb-mic{padding:14px 12px;margin:2px 0 6px;font-size:20px;border-radius:16px}' +
+    '.lb-ej{margin:0 0 6px;padding:0!important;background:none!important;font-size:13.5px;opacity:.85}.lb-ej-mas summary{min-height:40px;font-size:14px}.lb-ej-mas[open]{padding:4px 8px 8px;text-align:left}' +
+    '.lb-btns{grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 8px}.lb-btns .lb-b{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;font-size:16px;border-width:2px}.lb-btns .lb-b i{font-style:normal;font-size:24px;line-height:1}' +
+    '.lb-chips{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 6px}.lb-chip{min-width:0;min-height:44px;text-align:center;padding:6px 10px!important;border-radius:14px!important;border:1px solid var(--line,#4446)!important;background:transparent!important;color:inherit;font:600 14px system-ui!important;line-height:1.2;cursor:pointer;margin:0!important;width:auto!important;display:inline-flex;align-items:center;justify-content:center;gap:4px}' +
+    '.lb-tabs{position:sticky;top:-16px;z-index:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:12px -14px 10px;padding:8px 10px;background:var(--paper,#fff);border-bottom:1px solid var(--line,#4443)}' +
+    '.lb-tabs button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;padding:6px 2px;border:0;border-radius:12px;background:transparent;color:inherit;font:700 12.5px system-ui;opacity:.7;cursor:pointer}' +
+    '.lb-tabs button i{font-style:normal;font-size:20px;line-height:1}.lb-tabs button.on{opacity:1;background:rgba(127,127,127,.14)}.lb-tabs button.on::after{content:"";position:absolute;left:22%;right:22%;bottom:2px;height:3px;border-radius:3px;background:var(--ink,#111)}' +
+    '.lb-tabs em{position:absolute;top:2px;right:calc(50% - 26px);min-width:18px;padding:0 5px;border-radius:9px;background:#e74c3c;color:#fff;font:800 11px/18px system-ui;font-style:normal}.lb-tabs em:empty{display:none}' +
+    '.lb-modal[data-tab] .lb-sec[data-tab]{display:none}.lb-modal[data-tab="deben"] .lb-sec[data-tab="deben"],.lb-modal[data-tab="clientes"] .lb-sec[data-tab="clientes"],.lb-modal[data-tab="pagos"] .lb-sec[data-tab="pagos"],.lb-modal[data-tab="ultimos"] .lb-sec[data-tab="ultimos"]{display:block}' +
+    '.lb-sec{margin-top:10px}.lb-sec-t{flex-wrap:wrap;font-size:16px}.lb-sec-t b{margin-left:auto}' +
+    '.lb-deudor{display:grid;grid-template-columns:minmax(0,1fr) auto 10px;gap:4px 8px;align-items:center;padding:12px 4px;font-size:16px}.lb-fila.lb-deudor span{flex:none}' +
+    '.lb-d-info{min-width:0}.lb-d-n{display:block;font-size:17px;font-weight:800;overflow-wrap:anywhere;line-height:1.2}.lb-d-info small{display:block;margin-top:2px;font-size:12.5px;opacity:.75;line-height:1.35}' +
+    '.lb-d-der{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.lb-d-der b{font-size:17px;font-weight:800;white-space:nowrap}' +
+    '.lb-pagotodo{min-height:36px;padding:4px 10px;border-radius:999px;border:1px solid rgba(39,174,96,.6);background:rgba(39,174,96,.10);color:inherit;font:700 12.5px system-ui;white-space:nowrap;cursor:pointer}' +
+    '.lb-chev{font-style:normal;opacity:.45;font-size:13px;text-align:center}' +
+    '.lb-nuevo{border:0;border-left:4px solid #e67e22;border-radius:12px;background:rgba(230,126,34,.08);padding-left:10px;padding-right:8px}.lb-nuevo-t{display:inline-block;margin-bottom:3px;padding:1px 8px;border-radius:999px;background:rgba(230,126,34,.18);color:#d35400;font-size:11.5px;white-space:nowrap}' +
+    '.lb-abierto{background:rgba(127,127,127,.08);border-radius:12px 12px 0 0}' +
+    '.lb-acc{margin:0 0 6px;padding:6px;gap:6px;background:rgba(127,127,127,.08);border-radius:0 0 12px 12px}.lb-acc .btn-ghost{flex:1 1 30%;min-height:44px;font-size:13px;padding:6px}' +
+    '.lb-cuentas,.lb-hist{margin-left:0}' +
     '#libretaFab{position:fixed;right:14px;bottom:92px;z-index:55;padding:16px 20px;border-radius:30px;border:0;font:800 20px system-ui;background:var(--amber,#c8a24a);color:var(--on-amber,#1a1410);box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer}';
   document.head.appendChild(st);
   // Se muestra el botón cuando cargan los datos (y se revisa por si cambian el modo fácil).
