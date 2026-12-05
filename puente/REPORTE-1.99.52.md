@@ -608,3 +608,17 @@ Pedido del dueño (3-dic): «la gente pone la música por el QR pero no suena; Y
 ## 2.0.26 — El micrófono de la libreta, solo en modo fácil
 - Pedido del dueño: el botón «🎤 Toca y habla» de la libreta y sus ejemplos de voz son para el modo fácil. Sin modo fácil ya no salen, y la libreta empieza directo con «📕 Alguien me debe» y «✅ Me pagaron». En modo fácil se ven como antes.
 - Pruebas: `libretaorden225` paso 1b; `diseno199` revisa los ejemplos con el modo fácil puesto. Pasan libretaorden225, diseno199, ordeva2pantallas, libreta y clientes224.
+
+## 2.0.27 — «➕ Sumarle» a una persona desde la libreta (pedidos aparte, sin mesa)
+- Pedido del dueño: sumarle a una persona aunque no esté en una mesa («si pide por aparte») y poder añadir varias sumas.
+- **«➕ Sumarle»**: está al abrir a quien debe en «Me deben», en el «➕» de cada cliente y en «🛒 Mejor elegir productos» de «Alguien me debe». La ventana muestra:
+  - lo que la persona ya debe;
+  - los productos con buscador; se tocan para sumarlos y se ajustan con − / +;
+  - valores sueltos con «¿de qué?» (también «2000+3000»);
+  - las líneas, cada una con ✕ para quitarla, y el total.
+- **Al guardar**:
+  - Los productos quedan como una venta fiada a esa persona («📒 Pedido aparte»): baja el inventario, cuenta en las ventas y lleva su número de factura, igual que «Quedó debiendo» en la caja. Sale en sus cuentas y se puede pagar sola.
+  - Los valores sueltos quedan como «Me debe» en la libreta.
+  - Respeta el tope de fiado (🚦 pregunta antes) y no guarda sin nombre.
+- **«Alguien me debe»** acepta sumas («5000+3.000»). El teclado del celular trae el «+».
+- Prueba nueva `sumar227` (12).
