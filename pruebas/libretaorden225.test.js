@@ -3,6 +3,7 @@
 //  2. Pestañas Me deben · Clientes · Pagos · Últimos: se ve una sola lista; los números de las pestañas.
 //  3. La fila de quien debe: el nombre usa más de la mitad del ancho (antes una columna angosta, una palabra por línea)
 //     y no dice «cuenta de cuenta».
+//  1b. (2.0.26) El micrófono y los ejemplos de voz salen solo en modo fácil.
 //  4. Con letra grande (130 %) nada se sale del ancho de la ventana.
 'use strict';
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
@@ -27,8 +28,11 @@ const BASE = process.env.VENTO_BASE || 'http://localhost:8765';
     // 1
     const r1 = await p.evaluate(() => { const g = [...document.querySelectorAll('#libretaOverlay .lb-btns .lb-b')].map(x => x.dataset.t), c = [...document.querySelectorAll('#libretaOverlay .lb-chips button')].map(x => x.dataset.t || x.id), d = document.querySelector('#libretaOverlay .lb-ej details');
       return { g, c, plegado: d && !d.open, tabsY: Math.round(document.querySelector('.lb-tabs').getBoundingClientRect().top) }; });
-    chk('1. Dos botones grandes y cuatro fichas (empleado, proveedor, le debo, calculadora); ejemplos plegados', r1.g.join() === 'debe,abono' && r1.c.join() === 'emp,prov,pdeb,lbCalcAbrir' && r1.plegado, r1);
+    chk('1. Dos botones grandes y cuatro fichas (empleado, proveedor, le debo, calculadora)', r1.g.join() === 'debe,abono' && r1.c.join() === 'emp,prov,pdeb,lbCalcAbrir', r1);
     chk('1. Las pestañas se ven sin bajar (en un celular de 780 px de alto)', r1.tabsY > 0 && r1.tabsY < 620, r1.tabsY);
+    const r1b = await p.evaluate(() => { const v = () => ({ mic: !!document.getElementById('lbMic').offsetParent, ej: !!document.querySelector('#libretaOverlay .lb-ej').offsetParent });
+      const sin = v(); data.easyMode = true; libretaPintar(); const con = v(); data.easyMode = false; libretaPintar(); return { sin, con }; });
+    chk('1. El micrófono y los ejemplos de voz salen solo en modo fácil', !r1b.sin.mic && !r1b.sin.ej && r1b.con.mic && r1b.con.ej, r1b);
     // 2
     const r2 = await p.evaluate(() => ({ deben: document.getElementById('lbTabDeben').textContent, cli: document.getElementById('lbTabCli').textContent }));
     chk('2. Las pestañas dicen cuántos deben (2) y cuántos clientes (2)', r2.deben === '2' && r2.cli === '2', r2);
