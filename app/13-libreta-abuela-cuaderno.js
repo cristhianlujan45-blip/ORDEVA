@@ -1132,6 +1132,9 @@
   }
   function lbPintar(){
     if(!$l('libretaOverlay') || !data) return;
+    // 🎤 2.0.26 (pedido del dueño): el micrófono y los ejemplos de voz de la libreta son del modo fácil; sin él no salen.
+    { const facil = !!data.easyMode, mic = $l('lbMic'), ej = document.querySelector('#libretaOverlay .lb-ej');
+      if(mic) mic.hidden = !facil; if(ej) ej.hidden = !facil; }
     const d = lbDeudores();
     const recO = lbReciente(d), rec = recO ? recO.k : '', iRec = rec ? d.findIndex(x => (lbNorm(x[0]) || x[0]) === rec) : -1;
     if(iRec > 0) d.unshift(d.splice(iRec, 1)[0]);
@@ -1285,6 +1288,7 @@
     '.lb-sel-nuevo{border-style:dashed}.lb-sel-nada{font-size:13px;opacity:.85;padding:6px 2px;align-self:center}.lb-sel-info{margin-top:6px;font-size:13px;font-weight:700}' +
     /* 🗂️ 2.0.25 · «Se ve todo muy acumulado»: arriba lo de todos los días, pestañas, filas con aire */
     '.lb-modal{padding:16px 14px 18px}.lb-modal .modal-title-row{margin-bottom:6px}' +
+    '.lb-mic[hidden],.lb-ej[hidden]{display:none!important}' +
     '.lb-mic{padding:14px 12px;margin:2px 0 6px;font-size:20px;border-radius:16px}' +
     '.lb-ej{margin:0 0 6px;padding:0!important;background:none!important;font-size:13.5px;opacity:.85}.lb-ej-mas summary{min-height:40px;font-size:14px}.lb-ej-mas[open]{padding:4px 8px 8px;text-align:left}' +
     '.lb-btns{grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 8px}.lb-btns .lb-b{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;font-size:16px;border-width:2px}.lb-btns .lb-b i{font-style:normal;font-size:24px;line-height:1}' +

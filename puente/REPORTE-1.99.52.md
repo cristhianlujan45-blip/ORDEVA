@@ -604,3 +604,7 @@ Pedido del dueño (3-dic): «la gente pone la música por el QR pero no suena; Y
   - Al abrir a una persona, sus botones salen pegados a su fila.
 - **Arreglo:** decía «🍽️ 1 cuenta de cuenta». En los negocios que llaman «cuenta» a la mesa, la palabra «mesa» se cambiaba sola. Ahora dice «🍽️ 1 cuenta».
 - Prueba nueva `libretaorden225` (11): botones y fichas, pestañas a la vista sin bajar, una sola lista por pestaña, contadores, el nombre con más de la mitad del ancho y máximo 2 líneas (celular de 360 px), nada se sale con letra grande. `clientes224` ahora abre la pestaña «Clientes».
+
+## 2.0.26 — El micrófono de la libreta, solo en modo fácil
+- Pedido del dueño: el botón «🎤 Toca y habla» de la libreta y sus ejemplos de voz son para el modo fácil. Sin modo fácil ya no salen, y la libreta empieza directo con «📕 Alguien me debe» y «✅ Me pagaron». En modo fácil se ven como antes.
+- Pruebas: `libretaorden225` paso 1b; `diseno199` revisa los ejemplos con el modo fácil puesto. Pasan libretaorden225, diseno199, ordeva2pantallas, libreta y clientes224.

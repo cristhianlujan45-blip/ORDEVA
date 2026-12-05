@@ -124,13 +124,14 @@ const BASE = process.env.VENTO_BASE || 'http://localhost:8765';
     chk('9. Sin escribir nada, la lista de tipos empieza por Restaurante, Tienda de barrio, Comidas rápidas, Cafetería, Bar y Barbería', v.join() === 'restaurante,tienda,comidas_rapidas,cafeteria,bar,barberia', v);
     v = await p.evaluate(() => { const r = window.VENTO_NEGOCIOS.buscar(''), a = r.slice(6).map(t => t.nombre); return { total: r.length, cat: window.VENTO_NEGOCIOS.CAT.length, unicos: new Set(r.map(t => t.k)).size }; });
     chk('9. …y están todos los tipos, sin repetir', v.total === v.cat && v.unicos === v.cat, v);
-    await p.evaluate(() => { document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')); window.libretaAbrir(); }); await pausa(500);
+    await p.evaluate(() => { document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show')); window.__ef = data.easyMode; data.easyMode = true; window.libretaAbrir(); }); await pausa(500);   // 2.0.26: los ejemplos de voz salen solo en modo fácil
     v = await p.evaluate(() => { const e = document.querySelector('#libretaOverlay .lb-ej'), d = e && e.querySelector('details'), x = document.getElementById('lbCerrar').getBoundingClientRect();
       return { alto: e ? Math.round(e.getBoundingClientRect().height) : -1, plegado: !!d && !d.open, x: Math.round(Math.min(x.width, x.height)) }; });
     chk('9. Libreta: ejemplos plegados (el bloque mide menos de 120 px) y la ✕ de 44 px', v.plegado && v.alto > 0 && v.alto < 120 && v.x >= 44, v);
     await p.click('#libretaOverlay .lb-ej summary'); await pausa(200);
     chk('9. «Ver más ejemplos» los muestra todos', await p.evaluate(() => /Postobón/.test(document.querySelector('#libretaOverlay .lb-ej').innerText)));
     await p.click('#lbCerrar'); await pausa(200);
+    await p.evaluate(() => { data.easyMode = window.__ef; });
     // 10 · Hallazgo 19 (1.99.5): ventanas propias en vez de prompt()/alert()/confirm() del navegador
     const dialogosNav = []; p.on('dialog', d => { dialogosNav.push(d.type() + ': ' + d.message()); d.dismiss().catch(() => {}); });
     await p.evaluate(() => { window.__r = 'nada'; showPrompt({ title: 'Contraseña nueva para juan', message: 'Mínimo 6 caracteres.', type: 'password' }).then(v => { window.__r = v; }); });
