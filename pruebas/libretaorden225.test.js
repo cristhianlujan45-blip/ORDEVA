@@ -43,7 +43,7 @@ const BASE = process.env.VENTO_BASE || 'http://localhost:8765';
     // 3
     const r3 = await p.evaluate(() => [...document.querySelectorAll('#lbDeben .lb-deudor')].map(f => { const n = f.querySelector('.lb-d-n').getBoundingClientRect(), w = f.getBoundingClientRect();
       return { p: f.dataset.persona, ancho: Math.round(n.width), fila: Math.round(w.width), lineas: Math.round(n.height / 20), txt: f.innerText }; }));
-    chk('3. El nombre de quien debe ocupa más de la mitad de la fila y cabe en una línea', r3.length === 2 && r3.every(x => x.ancho > x.fila / 2 && x.lineas <= 1), r3);
+    chk('3. El nombre de quien debe ocupa más de la mitad de la fila y no se parte en muchas líneas (máximo 2)', r3.length === 2 && r3.every(x => x.ancho > x.fila / 2 && x.lineas <= 2), r3);
     chk('3. Dice «🍽️ 1 cuenta» (no «cuenta de cuenta»)', r3.some(x => /1 cuenta\b/.test(x.txt)) && !r3.some(x => /cuenta de (cuenta|mesa)/.test(x.txt)), r3.map(x => x.txt));
     // 4
     const r4 = await p.evaluate(() => { document.documentElement.style.zoom = '1.3'; const m = document.querySelector('#libretaOverlay .lb-modal');

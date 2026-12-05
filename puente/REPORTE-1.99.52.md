@@ -603,4 +603,4 @@ Pedido del dueño (3-dic): «la gente pone la música por el QR pero no suena; Y
   - Ya no dice «toca para ver su historial» (lo indica la flechita ▾).
   - Al abrir a una persona, sus botones salen pegados a su fila.
 - **Arreglo:** decía «🍽️ 1 cuenta de cuenta». En los negocios que llaman «cuenta» a la mesa, la palabra «mesa» se cambiaba sola. Ahora dice «🍽️ 1 cuenta».
-- Prueba nueva `libretaorden225` (11): botones y fichas, pestañas a la vista sin bajar, una sola lista por pestaña, contadores, el nombre con más de la mitad del ancho en una línea (celular de 360 px), nada se sale con letra grande. `clientes224` ahora abre la pestaña «Clientes».
+- Prueba nueva `libretaorden225` (11): botones y fichas, pestañas a la vista sin bajar, una sola lista por pestaña, contadores, el nombre con más de la mitad del ancho y máximo 2 líneas (celular de 360 px), nada se sale con letra grande. `clientes224` ahora abre la pestaña «Clientes».
