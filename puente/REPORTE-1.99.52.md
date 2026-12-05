@@ -627,3 +627,14 @@ Pedido del dueño (3-dic): «la gente pone la música por el QR pero no suena; Y
   - Siguen 68 cierres «por falta de memoria» y ~765 reconexiones de la lectura de avisos en el Xiaomi: es la restricción de batería del celular (pendiente del dueño: «sin restricciones» y autoinicio).
   - Los errores de JavaScript que aparecen son de la 2.0.18 (ya corregidos).
 - Pasan 14 pruebas: sumar227, clientes224, libretaorden225, libreta, fiados*, libretacaja1955, libretanombres1942, libretarapida220, cuadrefiados1946, ventasfiados, ventarapida1959, diseno199.
+
+## 2.0.28 — La libreta ya no habla (solo en modo fácil) y los fiados con productos del inventario
+- **🔇 Voz:** la libreta decía en voz alta cada fiado, pago, «Pagó esta» y cada suma. Ahora habla solo con el modo fácil puesto (pedido del dueño). Sin modo fácil sale el aviso escrito, como siempre. Los comandos de voz de la app no cambian.
+- **🛒 «Alguien me debe»** muestra los productos del inventario ahí mismo: con buscador, precio y «quedan N» / «agotado», primero los que tienen existencias.
+  - Al tocar uno pasa a «➕ Sumarle» con el nombre escrito, ese producto y la plata que ya estaba escrita.
+  - Al guardar, el producto baja del inventario y queda como venta fiada.
+- La lista de productos de «Sumarle» muestra hasta 30 (40 al buscar) y lo que queda en el inventario.
+- Pruebas:
+  - `sumar227` (16): pasos 9 (voz solo en modo fácil) y 10 (productos del inventario al fiar; la cerveza baja de 7 a 6).
+  - `fiadoscobrar218` ahora mira la ventana que pide el celular, no cualquier campo de la pantalla: antes un buscador nuevo la hacía fallar o pasar sin razón.
+  - Pasan clientes224, libretaorden225, libreta, fiadosnombres, fiadoscobrar218, fiadostope219, libretacaja1955, libretanombres1942, diseno199 y ordeva2pantallas.
