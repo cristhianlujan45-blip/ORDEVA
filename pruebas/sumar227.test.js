@@ -7,6 +7,7 @@
 //  4. Esa cuenta sale en sus cuentas y se puede pagar sola.
 //  5. «Alguien me debe» acepta «5000+3000».  6. En «Clientes», ➕ abre la ventana con ese cliente.
 //  7. Con tope de fiado: pregunta y «No» no guarda nada.  8. Sin nombre no guarda.
+//  9. (2.0.28) La libreta habla solo en modo fácil.  10. (2.0.28) «Alguien me debe» trae los productos del inventario.
 'use strict';
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 const BASE = process.env.VENTO_BASE || 'http://localhost:8765';
@@ -77,6 +78,24 @@ const BASE = process.env.VENTO_BASE || 'http://localhost:8765';
     await p.evaluate(() => libretaSumar(''));
     await p.fill('#lbSumValor', '1000'); await p.click('#lbSumAgregar'); await p.click('#lbSumSi'); await p.waitForTimeout(200);
     chk('8. Sin nombre no se guarda (y la ventana sigue abierta)', await p.evaluate(() => document.getElementById('lbSumarOverlay').classList.contains('show') && !data.libreta.movs.some(m => m.monto === 1000)));
+    // 9 (2.0.28): sin modo fácil la libreta no habla; con modo fácil sí
+    const r9 = await p.evaluate(() => { const dichos = []; window.speakVoice = t => dichos.push(t);
+      const pagar = () => { document.querySelector('.lb-b[data-t="abono"]').click(); document.getElementById('lbPersona').value = 'Rosa'; document.getElementById('lbMonto').value = '1000'; document.getElementById('lbFormSi').click(); };
+      data.easyMode = false; pagar(); const sin = dichos.length;
+      data.easyMode = true; pagar(); const con = dichos.length - sin; data.easyMode = false; window.speakVoice = () => {};
+      return { sin, con, saldo: libretaSaldo('Rosa') }; });
+    chk('9. Sin modo fácil no habla al anotar; con modo fácil sí', r9.sin === 0 && r9.con === 1 && r9.saldo === 43000, r9);
+    // 10 (2.0.28): «Alguien me debe» muestra los productos del inventario; tocar uno pasa a «Sumarle»
+    await p.evaluate(() => { document.querySelectorAll('#lbSumarOverlay.show').forEach(o => o.classList.remove('show')); libretaPestana('deben'); });
+    await p.click('.lb-b[data-t="debe"]'); await p.waitForTimeout(150);
+    const r10 = await p.evaluate(() => ({ ver: !document.getElementById('lbFormProds').hidden, chips: [...document.querySelectorAll('#lbFormProdL [data-formprod]')].map(x => x.innerText.replace(/\s+/g, ' ')) }));
+    chk('10. «Alguien me debe» muestra los productos del inventario (con lo que queda)', r10.ver && r10.chips.length === 2 && /^Cerveza.*quedan 7/.test(r10.chips[0]), r10);
+    await p.fill('#lbPersona', 'Lucho'); await p.fill('#lbMonto', '2000');
+    await p.click('#lbFormProdL [data-formprod="cv"]'); await p.waitForTimeout(200);
+    const r10b = await p.evaluate(() => ({ ver: document.getElementById('lbSumarOverlay').classList.contains('show'), q: document.getElementById('lbSumQuien').value, tot: document.getElementById('lbSumTotal').textContent, n: document.querySelectorAll('.lb-sum-l').length }));
+    chk('10. Tocar «Cerveza» abre «Sumarle» con Lucho, la cerveza y los $2.000 escritos ($5.000)', r10b.ver && r10b.q === 'Lucho' && /5\.000/.test(r10b.tot) && r10b.n === 2, r10b);
+    await p.click('#lbSumSi'); await p.waitForTimeout(500);
+    chk('10. Al guardar, Lucho debe $5.000 y queda una cerveza menos (7 → 6)', await p.evaluate(() => libretaSaldo('Lucho') === 5000 && data.products[0].stock === 6));
     await ctx.close();
   }catch(e){ mal++; console.log('❌ Error: ' + (e && e.stack || e)); }
   chk('Sin errores de página', errs.length === 0, errs);
