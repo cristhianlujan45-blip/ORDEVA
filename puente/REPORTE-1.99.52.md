@@ -648,3 +648,16 @@ Pedido: «que la libreta de los fiados quede bien diseñada y muy fácil de mane
 - Los números se alinean (cifras del mismo ancho), el foco del teclado se ve y se respeta «reducir movimiento».
 - El tema ORDEVA pisaba los colores; ahora las reglas ganan.
 - Prueba nueva: `libretadiseno229` (10 pasos). Pasaron también 16 pruebas de libreta y fiados, incluida letra grande a 360 px.
+
+## 2.0.30 · Buscador de productos de la libreta
+Pedido: «no me está dejando añadir los productos y no me los busca bien».
+Lo que fallaba (reproducido en celular simulado):
+- Solo encontraba si escribías las palabras en el mismo orden del nombre: «aguila cerveza» no hallaba «Cerveza Águila».
+- Una letra mal escrita («agila», «hamburgesa») no encontraba nada.
+- Los productos sin precio fijo (precio 0) no salían en la lista, así que no se podían añadir.
+- Un precio guardado como texto «2.500» se mostraba como $3.
+Arreglo:
+- Busca por palabras en cualquier orden, sin importar tildes ni mayúsculas, también por tamaño y categoría, y perdona una letra.
+- Los productos de precio libre salen y, al tocarlos, preguntan cuánto vale.
+- Al tocar un producto: se agrega, se limpia la búsqueda para buscar el siguiente, sale «🛒 Agregado» y la ficha muestra «✓ 1», «✓ 2»…
+- Prueba nueva: `libretabuscar230` (10 pasos, con toques de dedo en celular simulado). Pasaron también las 17 pruebas de libreta y fiados.
