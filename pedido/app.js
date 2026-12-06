@@ -210,7 +210,7 @@ function updateCurNote(){
 
 function msg(txt,cl){ $('m').textContent=txt; $('m').className=cl||''; }
 let lastMsg=null;
-function setMsg(builder,cl){ lastMsg={builder,cl}; msg(builder(),cl); }
+function setMsg(builder,cl){ lastMsg={builder,cl,at:Date.now()}; msg(builder(),cl); }
 function clearMsg(){ lastMsg=null; msg('',''); }
 
 $('t').textContent=dom?t('domLabel'):t('mesaLabel',{n:mesa||'?'});
@@ -699,7 +699,8 @@ $('ronda').onclick=()=>{
 
 /* ---------- Pestañas ---------- */
 function info(){
-  if(modo=='c'){pintarCupos();const m=MAXC();setMsg(()=>m?t('cancionesEstado',{u:usadas(),max:m}):t('cancionesLibre'),'')}
+  // 🎵 2.0.32: un aviso de error reciente («ya está en la cola», cupo lleno…) no se tapa con «Llevas N de M» cuando llega la cuenta.
+  if(modo=='c'){pintarCupos();if(lastMsg&&lastMsg.cl==='err'&&Date.now()-lastMsg.at<12000)return;const m=MAXC();setMsg(()=>m?t('cancionesEstado',{u:usadas(),max:m}):t('cancionesLibre'),'')}
 }
 function pintarCupos(){
   const b=$('cupos');b.textContent='';
@@ -726,8 +727,8 @@ let playCargado=null;
 function cargarPlay(){
   if(playCargado)return playCargado;
   playCargado=new Promise((res,rej)=>{
-    const l=document.createElement('link');l.rel='stylesheet';l.href='play/play.css?v=2.0.31';document.head.appendChild(l);
-    const sc=document.createElement('script');sc.src='play/ordeva-play.js?v=2.0.31';sc.onload=()=>res(window.ordevaPlay);sc.onerror=()=>{playCargado=null;rej(new Error('play'))};document.head.appendChild(sc);
+    const l=document.createElement('link');l.rel='stylesheet';l.href='play/play.css?v=2.0.32';document.head.appendChild(l);
+    const sc=document.createElement('script');sc.src='play/ordeva-play.js?v=2.0.32';sc.onload=()=>res(window.ordevaPlay);sc.onerror=()=>{playCargado=null;rej(new Error('play'))};document.head.appendChild(sc);
   });
   return playCargado;
 }
