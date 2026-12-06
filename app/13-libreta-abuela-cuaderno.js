@@ -928,23 +928,62 @@
     return tot > 0 ? Math.round(tot) : null;
   }
   const lbSumTotal = () => (lbSum ? lbSum.lineas : []).reduce((a, l) => a + Math.round(l.price * l.qty), 0);
-  function lbSumProductos(q){
-    const ps = ((typeof data !== 'undefined' && data && data.products) || []).filter(p => p && p.name && Number(p.price) > 0 && !p.oculto && !p.archived);
-    const k = lbNorm(q);
-    const l = k ? ps.filter(p => lbNorm(p.name + ' ' + (p.size || '')).includes(k)) : ps.slice();
-    const conInv = p => p.stock != null && p.stock !== '' && Number(p.stock) > 0 ? 0 : 1;
-    return l.sort((a, b) => conInv(a) - conInv(b) || String(a.name).localeCompare(String(b.name), 'es')).slice(0, k ? 40 : 30);
+  /* 🔎 2.0.30 · Buscador de productos de la libreta («no me deja añadir los productos y no me los busca bien», 5-dic):
+     - Busca por palabras en cualquier orden («aguila cerveza» = «Cerveza Águila»), también por tamaño y categoría.
+     - Perdona una letra de más, de menos o cambiada («agila», «hamburgesa»).
+     - Los productos sin precio fijo (precio libre) ya salen: al tocarlos pregunta el precio.
+     - Un precio guardado como texto («2.500») se lee bien (antes salía $3). */
+  function lbPrecio(v){
+    if(typeof v === 'number') return isFinite(v) ? v : 0;
+    const t = String(v == null ? '' : v).replace(/[$\s]/g, '');
+    if(/^\d{1,3}([.,]\d{3})+$/.test(t)) return Number(t.replace(/[.,]/g, ''));
+    const n = Number(t.replace(',', '.')); return isFinite(n) ? n : 0;
   }
-  // Un producto para tocar, con su precio y lo que queda en el inventario (si lo lleva).
+  function lbCasi(a, b){   // ¿a y b difieren en máximo una letra? (de más, de menos o cambiada)
+    if(a === b) return true; const la = a.length, lb2 = b.length; if(Math.abs(la - lb2) > 1) return false;
+    let i = 0, j = 0, dif = 0;
+    while(i < la && j < lb2){ if(a[i] === b[j]){ i++; j++; continue; } if(++dif > 1) return false; if(la > lb2) i++; else if(lb2 > la) j++; else { i++; j++; } }
+    return dif + (la - i) + (lb2 - j) <= 1;
+  }
+  function lbSumProductos(q){
+    const D0 = (typeof data !== 'undefined' && data) || {}, cats = {};
+    (D0.categories || []).forEach(c => { if(c) cats[c.id] = c.name || ''; });
+    const ps = (D0.products || []).filter(p => p && p.name && !p.oculto && !p.archived && lbPrecio(p.price) >= 0);
+    const k = lbNorm(q), pal = k ? k.split(' ').filter(Boolean) : [];
+    const conInv = p => p.stock != null && p.stock !== '' && Number(p.stock) > 0 ? 0 : 1;
+    if(!pal.length) return ps.slice().sort((a, b) => conInv(a) - conInv(b) || String(a.name).localeCompare(String(b.name), 'es')).slice(0, 30);
+    const puntos = p => {
+      const nom = lbNorm(p.name + ' ' + (p.size || '')), todo = nom + ' ' + lbNorm(cats[p.categoryId] || ''), ws = todo.split(' ');
+      let pts = 0;
+      for(const w of pal){
+        if(nom.split(' ').some(x => x.startsWith(w))) pts += 3;
+        else if(todo.includes(w)) pts += 2;
+        else if(w.length >= 4 && ws.some(x => lbCasi(w, x) || (x.length > w.length && lbCasi(w, x.slice(0, w.length))))) pts += 1;
+        else return 0;
+      }
+      return pts + (nom.startsWith(k) ? 5 : 0);
+    };
+    return ps.map(p => [p, puntos(p)]).filter(x => x[1] > 0)
+      .sort((a, b) => b[1] - a[1] || conInv(a[0]) - conInv(b[0]) || String(a[0].name).localeCompare(String(b[0].name), 'es')).slice(0, 40).map(x => x[0]);
+  }
+  // Un producto para tocar, con su precio y lo que queda en el inventario (si lo lleva). Si ya está en la lista, dice cuántos.
   function lbProdChip(p, attr){
-    const st = p.stock != null && p.stock !== '' ? Number(p.stock) : null;
-    return '<button type="button" class="lb-sel-c' + (st !== null && st <= 0 ? ' lb-agotado' : '') + '" ' + attr + '="' + esc2(p.id) + '"><b>' + esc2(p.name + (p.size ? ' ' + p.size : '')) + '</b><small>' + plata(p.price) +
+    const st = p.stock != null && p.stock !== '' ? Number(p.stock) : null, pr = lbPrecio(p.price);
+    const ya = lbSum && attr === 'data-sumprod' ? lbSum.lineas.filter(l => !l.suelto && String(l.pid) === String(p.id)).reduce((a, l) => a + l.qty, 0) : 0;
+    return '<button type="button" class="lb-sel-c' + (st !== null && st <= 0 ? ' lb-agotado' : '') + (ya ? ' lb-en-lista' : '') + '" ' + attr + '="' + esc2(p.id) + '">' + (ya ? '<em class="lb-ya">✓ ' + ya + '</em>' : '') + '<b>' + esc2(p.name + (p.size ? ' ' + p.size : '')) + '</b><small>' + (pr > 0 ? plata(pr) : 'precio libre') +
       (st !== null ? ' · ' + (st > 0 ? 'quedan ' + (Math.round(st * 100) / 100) : 'agotado') : '') + '</small></button>';
   }
-  function lbSumAgregarProd(id){
-    const pr = ((data && data.products) || []).find(x => String(x.id) === String(id)); if(!pr || !lbSum) return;
-    const ya = lbSum.lineas.find(l => !l.suelto && l.pid === pr.id);
-    if(ya) ya.qty++; else lbSum.lineas.push({ pid: pr.id, name: pr.name + (pr.size ? ' ' + pr.size : ''), price: Number(pr.price) || 0, qty: 1 });
+  async function lbSumAgregarProd(id){
+    const pr = ((data && data.products) || []).find(x => String(x.id) === String(id)); if(!pr || !lbSum) return false;
+    let precio = lbPrecio(pr.price);
+    const ya = lbSum.lineas.find(l => !l.suelto && String(l.pid) === String(pr.id) && (precio > 0 || l.libre));
+    if(ya && precio > 0){ ya.qty++; return true; }
+    if(!(precio > 0)){   // precio libre: se pregunta cada vez
+      const v = lbSumarTexto(await showPrompt({ icon: '💲', title: '¿Cuánto vale ' + pr.name + '?', message: 'Este producto no tiene precio fijo. Escribe cuánto le cobras.', placeholder: 'Ej: 5000', inputMode: 'tel', type: 'text', confirmText: 'Agregar' }) || '');
+      if(!v || !lbSum) return false; precio = v;
+    }
+    lbSum.lineas.push({ pid: pr.id, name: pr.name + (pr.size ? ' ' + pr.size : ''), price: precio, qty: 1, libre: !(lbPrecio(pr.price) > 0) || undefined });
+    return true;
   }
   function lbSumPintar(){
     if(!lbSum || !$l('lbSumarOverlay')) return;
@@ -1014,7 +1053,8 @@
       ov.addEventListener('click', e => {
         if(!lbSum) return;
         const pb = e.target.closest('[data-sumprod]');
-        if(pb){ lbSumAgregarProd(pb.dataset.sumprod); lbSumPintar(); return; }
+        if(pb){ lbSumAgregarProd(pb.dataset.sumprod).then(ok => { if(!ok) return; const bb = $l('lbSumBuscar'); if(bb && bb.value){ bb.value = ''; bb.blur(); } lbSumPintar();
+          if(typeof showToast === 'function') showToast('🛒 Agregado: ' + pb.querySelector('b').textContent); }); return; }
         const qb = e.target.closest('[data-sumq]');
         if(qb){ const l = lbSum.lineas[+qb.dataset.sumq]; if(l){ l.qty = Math.max(0, l.qty + (+qb.dataset.d)); if(!l.qty) lbSum.lineas.splice(+qb.dataset.sumq, 1); } lbSumPintar(); return; }
         const xb = e.target.closest('[data-sumx]');
@@ -1110,7 +1150,7 @@
       const n = $l('lbPersona').value, v = lbSumarTexto($l('lbMonto').value);
       $l('lbForm').hidden = true; lbSumAbrir(n);
       if(v) lbSum.lineas.push({ suelto: true, name: 'Valor suelto', nota: '', price: v, qty: 1 });
-      lbSumAgregarProd(b.dataset.formprod); lbSumPintar();
+      lbSumAgregarProd(b.dataset.formprod).then(() => lbSumPintar());
     });
     // ---------- Calculadora de botones (suma, resta, multiplica, divide) ----------
     // Igual que cualquier calculadora de bolsillo: un acumulador, un operador pendiente y lo que
@@ -1466,6 +1506,7 @@
     /* 🎨 2.0.29 · Rediseño (skill de diseño): cuaderno con menos cajas. Lo grande es lo que te deben; el color solo dice algo:
        rojo = te deben, verde = pagado, naranja = lo último. Números con cifras del mismo ancho para que se alineen. */
     '.lb-modal{font-variant-numeric:tabular-nums}' +
+    '.lb-sel-c.lb-en-lista{outline:2px solid #1e8449;outline-offset:-2px}.lb-sel-c .lb-ya{display:block;font-style:normal;font-size:11px;font-weight:800;color:#1e8449}' +
     '.lb-resumen{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 10px;width:100%;margin:2px 0 12px;padding:14px 16px;border:0;border-radius:18px;background:rgba(192,57,43,.08);color:inherit;text-align:left;cursor:pointer;font:inherit}' +
     '.lb-resumen span{font-size:14px;font-weight:700;opacity:.75}.lb-resumen b{grid-row:1/3;grid-column:2;align-self:center;font-size:28px;font-weight:800;color:#c0392b;letter-spacing:-.01em;white-space:nowrap}' +
     '.lb-resumen small{grid-column:1;font-size:12.5px;line-height:1.35;opacity:.75}.lb-resumen.lb-res-cero{background:rgba(39,174,96,.09)}.lb-resumen.lb-res-cero b{color:#1e8449;font-size:20px}' +
