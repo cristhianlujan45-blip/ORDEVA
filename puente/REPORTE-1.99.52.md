@@ -672,3 +672,8 @@ Pedido (con captura del celular): «cuando escribo una letra ya deben aparecer l
   - El buscador de la Caja POS en celular mostraba «Buscar proc»: ahora dice «Buscar».
   - Revisado sin problema: el botón «Más», el botón «?» (su zona para tocar es más grande que el dibujo) y el desborde horizontal de Mesas, Caja, Productos y Cuadre.
 - Prueba nueva: `libretaletra231` (9 pasos). Pasaron también 28 pruebas de libreta, fiados, caja y pagos.
+
+## 2.0.32 — Música QR: el aviso «ya está en la cola» no se tapa
+- En la página del cliente, cuando llegaba la cuenta de la mesa, «Llevas N de M canciones» reemplazaba de inmediato el aviso de error («Esa canción ya está en la cola», cupo lleno, música apagada). Ahora un aviso de error se queda al menos 12 s.
+- Encontrado porque la prueba `musicaqr` falló en GitHub en 2.0.31. Se agregó un paso que fuerza la llegada de la cuenta: falla sin el arreglo y pasa con él.
+- Pruebas locales: musicaqr 27/27 (y 3 de 3 corridas), cancionesmesa, musicapendientes, musicafacil, musicaequipo, musicacuentas217, pedidomusica, pedidodesliza, pedidostienda, libretaletra231: todas bien.

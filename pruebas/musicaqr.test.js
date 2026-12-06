@@ -147,6 +147,7 @@ if(!process.env.VENTO_LOGS) for(const k of ['log', 'warn', 'error']){ const orig
     await esperar(A, () => window.vitoMod.cola().some(x => x.song === 'Cancion repetida'), null, 15000);
     await pedir('Cancion repetida');
     chk('6. La misma canción otra vez: «Esa canción ya está en la cola»', await esperar(C.p, () => /ya está en la cola/i.test(document.getElementById('m').textContent), null, 20000), await C.p.evaluate(() => document.getElementById('m').textContent));
+    chk('6. Si llega la cuenta de la mesa, el aviso no se tapa con «Llevas N de M»', await C.p.evaluate(() => { info(); return /ya está en la cola/i.test(document.getElementById('m').textContent); }), await C.p.evaluate(() => document.getElementById('m').textContent));
     chk('6. … y queda una sola en la cola', (await A.evaluate(() => window.vitoMod.cola().filter(x => x.song === 'Cancion repetida').length)) === 1);
     await C.ctx.route(/\/yt\/buscar/, r => r.fulfill({ status: 429, contentType: 'application/json', body: '{"error":"muchas"}' }));
     await C.p.evaluate(() => ytBuscar('una cancion cualquiera'));
