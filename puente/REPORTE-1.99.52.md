@@ -661,3 +661,14 @@ Arreglo:
 - Los productos de precio libre salen y, al tocarlos, preguntan cuánto vale.
 - Al tocar un producto: se agrega, se limpia la búsqueda para buscar el siguiente, sale «🛒 Agregado» y la ficha muestra «✓ 1», «✓ 2»…
 - Prueba nueva: `libretabuscar230` (10 pasos, con toques de dedo en celular simulado). Pasaron también las 17 pruebas de libreta y fiados.
+
+## 2.0.31 · Buscar por la primera letra + ventana «Sumarle» más clara + auditoría
+Pedido (con captura del celular): «cuando escribo una letra ya deben aparecer los productos que inician con esa letra… corrige todos esos errores, mira qué más hay que corregir».
+- **Buscador**: con 1 o 2 letras solo salen los productos con una palabra que empieza así, primero los que empiezan por esa letra («a» → Agua con gas, Aguardiente…; no salen Gaseosa ni Bandeja). Con 3 letras o más busca en todo el nombre, la categoría y perdona una letra.
+- **Ventana «Sumarle»**: productos en filas (nombre, precio, quedan N y un ＋ a la derecha), con más espacio; «Lo que se le suma» aparece solo cuando hay algo; el valor sin producto va en una fila; el total y los botones quedan siempre a la vista abajo. Arreglado: las filas se montaban una sobre otra en la lista.
+- **Auditoría**:
+  - Errores de los últimos 30 h: ningún error de la aplicación. No se perdió ningún pago (el aviso de Nequi no entendido no decía que llegó plata; los 2 «posibles» de DaviPlata eran publicidad).
+  - «Primeros pasos» cortaba el último paso por la mitad: la lista de pagos Nequi usaba el mismo nombre de estilo (`pp-lista`, alto máximo 46 %) y se le pegaba. Ahora cada una tiene el suyo.
+  - El buscador de la Caja POS en celular mostraba «Buscar proc»: ahora dice «Buscar».
+  - Revisado sin problema: el botón «Más», el botón «?» (su zona para tocar es más grande que el dibujo) y el desborde horizontal de Mesas, Caja, Productos y Cuadre.
+- Prueba nueva: `libretaletra231` (9 pasos). Pasaron también 28 pruebas de libreta, fiados, caja y pagos.

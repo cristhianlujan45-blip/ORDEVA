@@ -957,11 +957,12 @@
       let pts = 0;
       for(const w of pal){
         if(nom.split(' ').some(x => x.startsWith(w))) pts += 3;
+        else if(w.length < 3) return 0;   // 2.0.31: con 1 o 2 letras, solo los que empiezan así («a» → Agua, Aguardiente…)
         else if(todo.includes(w)) pts += 2;
         else if(w.length >= 4 && ws.some(x => lbCasi(w, x) || (x.length > w.length && lbCasi(w, x.slice(0, w.length))))) pts += 1;
         else return 0;
       }
-      return pts + (nom.startsWith(k) ? 5 : 0);
+      return pts + (nom.startsWith(k) ? 5 : 0) + (lbNorm(p.name).startsWith(k) ? 2 : 0);
     };
     return ps.map(p => [p, puntos(p)]).filter(x => x[1] > 0)
       .sort((a, b) => b[1] - a[1] || conInv(a[0]) - conInv(b[0]) || String(a[0].name).localeCompare(String(b[0].name), 'es')).slice(0, 40).map(x => x[0]);
@@ -996,6 +997,7 @@
       (l.suelto ? '' : '<span class="lb-sum-q"><button type="button" data-sumq="' + i + '" data-d="-1" aria-label="Uno menos">−</button><b>' + l.qty + '</b><button type="button" data-sumq="' + i + '" data-d="1" aria-label="Uno más">+</button></span>') +
       '<b class="lb-sum-v">' + plata(l.price * l.qty) + '</b><button type="button" class="lb-x" data-sumx="' + i + '" aria-label="Quitar">✕</button></div>').join('') : '<div class="lb-vacio">Toca productos o escribe un valor suelto.</div>';
     const tot = lbSumTotal();
+    { const li = $l('lbSumLista'); if(li) li.classList.toggle('lb-sum-vacia', !L.length); }
     $l('lbSumTotal').textContent = plata(tot);
     $l('lbSumSi').textContent = tot > 0 ? '✅ Sumar ' + plata(tot) : 'Guardar';
     $l('lbSumSi').disabled = !(tot > 0);
@@ -1035,12 +1037,12 @@
       ov.innerHTML = '<div class="modal lb-sum" role="dialog" aria-modal="true" aria-labelledby="lbSumT"><div class="modal-title-row"><h2 id="lbSumT">➕ Sumarle</h2><button type="button" class="rename-table-btn" id="lbSumCerrar" aria-label="Cerrar">✕</button></div>' +
         '<input id="lbSumQuien" class="mz-in" placeholder="¿A quién? (nombre)" autocomplete="off" maxlength="40">' +
         '<div class="lb-sum-ya" id="lbSumYa" aria-live="polite"></div>' +
-        '<div class="lb-sum-st">🛒 Productos</div><input type="search" id="lbSumBuscar" class="lb-buscar" placeholder="🔎 Buscar producto" autocomplete="off">' +
+        '<div class="lb-sum-st">🛒 Productos</div><input type="search" id="lbSumBuscar" class="lb-buscar" placeholder="🔎 Escribe una letra o el nombre" autocomplete="off" enterkeyhint="search">' +
         '<div class="lb-sel-l lb-sum-prods" id="lbSumProds"></div>' +
-        '<div class="lb-sum-st">💲 Valor suelto</div><div class="lb-sum-suelto"><input id="lbSumValor" class="mz-in" inputmode="tel" placeholder="Valor: 5000 o 2000+3000" autocomplete="off"><input id="lbSumNota" class="mz-in" placeholder="¿De qué?" maxlength="60" autocomplete="off"><button type="button" class="btn-ghost" id="lbSumAgregar">➕ Añadir</button></div>' +
-        '<div class="lb-sum-st">🧾 Lo que se le suma</div><div class="lb-sum-lineas" id="lbSumLineas"></div>' +
-        '<div class="lb-sum-tot"><span>Total a sumar</span><b id="lbSumTotal">$0</b></div>' +
-        '<div class="lb-form-a"><button type="button" class="btn-close" id="lbSumNo">Cancelar</button><button type="button" class="btn-primary" id="lbSumSi">Guardar</button></div></div>';
+        '<div class="lb-sum-st">💲 Sin producto (un valor)</div><div class="lb-sum-suelto"><input id="lbSumValor" class="mz-in" inputmode="tel" placeholder="Ej: 5000" autocomplete="off"><input id="lbSumNota" class="mz-in" placeholder="¿De qué?" maxlength="60" autocomplete="off"><button type="button" class="btn-ghost" id="lbSumAgregar" aria-label="Añadir el valor">➕</button></div>' +
+        '<div class="lb-sum-lista" id="lbSumLista"><div class="lb-sum-st">🧾 Lo que se le suma</div><div class="lb-sum-lineas" id="lbSumLineas"></div></div>' +
+        '<div class="lb-sum-pie"><div class="lb-sum-tot"><span>Total a sumar</span><b id="lbSumTotal">$0</b></div>' +
+        '<div class="lb-form-a"><button type="button" class="btn-close" id="lbSumNo">Cancelar</button><button type="button" class="btn-primary" id="lbSumSi">Guardar</button></div></div></div>';
       document.body.appendChild(ov);
       const cerrar = () => { ov.classList.remove('show'); lbSum = null; };
       $l('lbSumCerrar').onclick = cerrar; $l('lbSumNo').onclick = cerrar;
@@ -1105,7 +1107,7 @@
       '<input id="lbPersona" class="mz-in" list="lbPersonasList" placeholder="Nombre" autocomplete="off"><datalist id="lbPersonasList"></datalist>' +
       '<input id="lbMonto" class="mz-in" type="text" inputmode="tel" placeholder="¿Cuánta plata? (ej. 20000 o 5000+3000)" autocomplete="off">' +
       // 🛒 2.0.28: «déjame añadir los productos que ya tengo en el inventario en los fiados»: se tocan aquí mismo.
-      '<div class="lb-form-prods" id="lbFormProds" hidden><div class="lb-sum-st">🛒 O toca productos del inventario</div><input type="search" id="lbFormBuscar" class="lb-buscar" placeholder="🔎 Buscar producto" autocomplete="off"><div class="lb-sel-l lb-sum-prods" id="lbFormProdL"></div></div>' +
+      '<div class="lb-form-prods" id="lbFormProds" hidden><div class="lb-sum-st">🛒 O toca productos del inventario</div><input type="search" id="lbFormBuscar" class="lb-buscar" placeholder="🔎 Escribe una letra o el nombre" autocomplete="off" enterkeyhint="search"><div class="lb-sel-l lb-sum-prods" id="lbFormProdL"></div></div>' +
       // 1.99.55: cómo se pagó (el efectivo entra o sale de la caja; la transferencia no)
       '<div class="lb-met" id="lbMet" hidden><button type="button" data-met="efectivo" class="on">💵 Efectivo</button><button type="button" data-met="transferencia">📱 Transferencia</button></div>' +
       '<div class="lb-form-a"><button type="button" class="btn-close" id="lbFormNo">Cancelar</button><button type="button" class="btn-primary" id="lbFormSi">Guardar</button></div></div>' +
@@ -1525,6 +1527,20 @@
     '.lb-tabs{margin-top:10px}' +
     '@media (prefers-reduced-motion:reduce){.lb-modal *{animation:none!important;transition:none!important}}' +
     '.lb-modal :focus-visible{outline:3px solid var(--accent,#7c3aed);outline-offset:2px}' +
+    /* 🔎 2.0.31 · Sumarle más claro (captura del dueño, 6-dic): productos en filas (nombre a la izquierda, precio y ＋ a la derecha),
+       más espacio para la lista, «Lo que se le suma» solo cuando hay algo y el total con los botones siempre a la vista abajo. */
+    '.lb-sum.modal{max-height:calc(100dvh - 24px);overflow:auto;padding-bottom:0}' +
+    '.lb-sum-prods.lb-sel-l{flex-direction:column;flex-wrap:nowrap;gap:0;max-height:min(42vh,340px);border:1px solid var(--line,#4443);border-radius:14px;padding:0 4px}' +
+    '.lb-sum-prods .lb-sel-c{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;width:100%;max-width:none;border:0;border-bottom:1px solid var(--line,#4443);border-radius:0;background:transparent;padding:9px 8px;min-height:52px}' +
+    '.lb-sum-prods .lb-sel-c:last-child{border-bottom:0}.lb-sum-prods .lb-sel-c b{grid-column:1;font-weight:700;overflow-wrap:break-word}.lb-sum-prods .lb-sel-c small{grid-column:1;font-size:12.5px;opacity:.7}' +
+    '.lb-sum-prods .lb-sel-c::after{content:"＋";grid-column:2;grid-row:1/3;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:rgba(192,57,43,.10);color:#c0392b;font-weight:800;font-size:18px}' +
+    '.lb-sum-prods .lb-sel-c .lb-ya{grid-column:1}.lb-sum-prods .lb-sel-c.lb-en-lista{outline:0;background:rgba(30,132,73,.07)}.lb-sum-prods .lb-sel-c.lb-en-lista::after{background:#1e8449;color:#fff}' +
+    '.lb-sum-prods .lb-sel-c:active{background:rgba(127,127,127,.12)}.lb-sum-prods .lb-sel-nada{padding:12px 6px}' +
+    '.lb-sum-suelto{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 48px}.lb-sum-suelto button{grid-column:auto;min-width:48px;font-size:18px}' +
+    '.lb-sum-lista.lb-sum-vacia{display:none}.lb-sum-lineas{max-height:none}' +
+    '.lb-sum-prods .lb-sel-c{flex-shrink:0}.lb-sum-l{flex-wrap:wrap;row-gap:4px}.lb-sum-l>span:first-child{flex:1 1 150px}.lb-sum-l .lb-sum-q{margin-left:auto}.lb-sum-l .lb-sum-v{margin-left:auto}' +
+    '.lb-sum-pie .lb-form-a{display:grid;grid-template-columns:1fr 1.5fr;gap:8px}.lb-sum-pie #lbSumSi{white-space:nowrap}' +
+    '.lb-sum-pie{position:sticky;bottom:0;margin:4px -22px 0;padding:6px 22px 16px;background:var(--paper,var(--surface,#fff));box-shadow:0 -8px 16px -12px rgba(0,0,0,.35)}.lb-sum-pie .lb-form-a{margin:0}' +
     '#libretaFab{position:fixed;right:14px;bottom:92px;z-index:55;padding:16px 20px;border-radius:30px;border:0;font:800 20px system-ui;background:var(--amber,#c8a24a);color:var(--on-amber,#1a1410);box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer}';
   document.head.appendChild(st);
   // Se muestra el botón cuando cargan los datos (y se revisa por si cambian el modo fácil).
