@@ -447,6 +447,7 @@ function pagoHuella(t){
     try{ window.mesoraCelebrar && window.mesoraCelebrar(['💜', '💰', '✨']); }catch(e){}
     pgPintar();
     try{ window.pagoLlego && window.pagoLlego(reg); }catch(e){}    // ventana «Registrar en la mesa»
+    try{ window.pagosBadgeActualizar && window.pagosBadgeActualizar(); }catch(e){}   // 🔴 aviso visible de pagos sin asignar
   }
   window.pagosFuente = pgFuente;
   window.pagosRecibirTexto = pgRecibir;   // también para pruebas

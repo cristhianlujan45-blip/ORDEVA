@@ -15,6 +15,30 @@
   const saldoDe = id => { try{ return tableTotal(id) - tablePaid(id); }catch(e){ return 0; } };
   const mesasConSaldo = () => Object.keys(data.tables || {}).map(Number).filter(id => (data.tables[id].items || []).length && saldoDe(id) > 0);
 
+  // ---------- 🔴 Aviso visible de pagos SIN ASIGNAR (seguro: NO cambia el cruce automático) ----------
+  // Pedido del dueño: que los pagos que no se pegaron solos a una mesa se vean muy fácil y se asignen con un toque.
+  // Solo lo ve el dueño/administrador (los montos de Nequi son privados). No registra nada solo: abre el panel para elegir.
+  const pgSinAsignar = () => lista().filter(x => confirmado(x) && !x.aplicado && !x.ignorado && x.estado !== 'falso' && Date.now() - (x.t || 0) < 36 * 36e5);
+  function pgBadge(){
+    if(typeof document === 'undefined') return;
+    let soloAdmin = true; try{ soloAdmin = (typeof authIsAdmin !== 'function') || authIsAdmin(); }catch(e){}
+    const l = soloAdmin ? pgSinAsignar() : [];
+    let el = document.getElementById('pagoBadge');
+    if(!l.length){ if(el) el.remove(); return; }
+    const total = l.reduce((a, x) => a + (x.monto || 0), 0);
+    if(!el){
+      el = document.createElement('button'); el.id = 'pagoBadge'; el.type = 'button'; el.setAttribute('aria-live', 'polite');
+      el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:9500;max-width:92vw;display:flex;align-items:center;gap:6px;padding:11px 18px;border:0;border-radius:999px;background:#7c3aed;color:#fff;font:700 15px/1.2 var(--font-main,system-ui);box-shadow:0 10px 30px rgba(124,58,237,.45);cursor:pointer';
+      el.onclick = () => { try{ window.pagosAbrirPanel(); }catch(e){} };
+      document.body.appendChild(el);
+    }
+    el.innerHTML = '💜 ' + l.length + ' pago' + (l.length === 1 ? '' : 's') + ' sin asignar · ' + plata(total) + ' <span style="opacity:.85;font-weight:600">· Tócalo para asignar</span>';
+  }
+  window.pagosBadgeActualizar = pgBadge;
+  window.pagosSinAsignar = () => pgSinAsignar().length;   // para las pruebas
+  try{ document.addEventListener('visibilitychange', () => { if(!document.hidden) pgBadge(); }); window.addEventListener('focus', pgBadge); }catch(e){}
+  try{ setTimeout(pgBadge, 1500); }catch(e){}
+
   function registrar(x, mesa){
     if(!x || x.aplicado) return '⚠️ Ese pago ya estaba registrado en ' + (x && x.aplicado ? tableLabel(x.aplicado) : 'una cuenta') + '.';
     const t = data.tables[mesa]; if(!t) return 'No encontré esa cuenta.';
@@ -27,6 +51,7 @@
     try{ if(typeof currentTable !== 'undefined' && currentTable === mesa) renderModalItems(); }catch(e){}
     try{ window.Laya && window.Laya.registrar('ejecución', 'Pago ' + x.app + ' ' + plata(x.monto) + ' registrado en ' + tableLabel(mesa)); }catch(e){}
     try{ window.layaPintarTarjeta && window.layaPintarTarjeta(); }catch(e){}
+    try{ pgBadge(); }catch(e){}
     const queda = saldoDe(mesa);
     return '✅ ' + plata(x.monto) + ' por ' + x.app + ' registrado en ' + tableLabel(mesa) + '. ' + (queda > 0 ? 'Le falta ' + plata(queda) + '.' : queda < 0 ? 'Pagó ' + plata(-queda) + ' de más.' : 'Quedó al día. 🎉');
   }
@@ -60,7 +85,7 @@
     };
     ov.querySelectorAll('.pago-go').forEach(go => { go.onclick = () => fin(+go.dataset.m); });
     const ob = ov.querySelector('#pagoOtraBtn'); if(ob) ob.onclick = () => { const v = +ov.querySelector('#pagoMesaSel').value; if(!v) return showToast('Elige la cuenta.'); fin(v); };
-    ov.querySelector('#pagoSolo').onclick = () => { x.ignorado = true; saveData(); ov.classList.remove('show'); try{ window.layaPintarTarjeta && window.layaPintarTarjeta(); }catch(e){} };
+    ov.querySelector('#pagoSolo').onclick = () => { x.ignorado = true; saveData(); ov.classList.remove('show'); try{ window.layaPintarTarjeta && window.layaPintarTarjeta(); }catch(e){} try{ pgBadge(); }catch(e){} };
     ov.classList.add('show');
   };
 
