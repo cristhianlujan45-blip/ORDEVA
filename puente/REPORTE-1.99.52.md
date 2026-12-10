@@ -687,3 +687,19 @@ Pedido (con captura del celular): «cuando escribo una letra ya deben aparecer l
   - Si la sesión venció, se escribe la contraseña una vez (la huella necesita sesión viva).
   - Se activa/quita en «⚙️ Configurar la app».
 - Pruebas: `adminhuella233` 19/19 (incluye: no entra si el equipo no verifica la huella; no se guarda la contraseña). adminsub 71/71 y modulos 13/13 siguen bien.
+
+## 2.0.34 — Copiar un negocio de una cuenta a otra (desde ORDEVA Admin) + logo nuevo del Admin
+
+**Pedido del dueño:** «traspasar la información de un usuario a otro usuario desde el orden administrador», y poner en el Admin el logo nuevo de ORDEVA (la O negra). Decisiones que confirmó: es una **copia** (deja el negocio en las dos cuentas); si la cuenta destino ya tiene negocio, que el administrador **elija en el momento** (reemplazar avisando o cancelar).
+
+- **Copiar negocio (📦).** En 👥 Usuarios, al abrir una cuenta que es dueña de un negocio aparece «📦 Copiar su negocio a otra cuenta». Se escribe el correo de la cuenta destino y se copian **productos, inventario, ventas, fiados, cuentas y el historial**. La cuenta de **origen NO se toca** (es copia, no traspaso). El **equipo (empleados) y el plan NO se copian**: la cuenta destino queda como dueña con su propio plan. La otra cuenta debe existir ya en ORDEVA (si no, avisa: créala primero).
+  - Si el destino **no tenía negocio**, se le crea uno con los datos copiados.
+  - Si el destino **ya tiene un negocio**, avisa con su nombre y deja elegir: **Reemplazar de todos modos** (pide confirmación; se pierde lo que esa cuenta tenía en ese negocio, pero se guarda un respaldo antes) o **Cancelar**.
+  - Los celulares del destino bajan la copia solos al abrir ORDEVA (sube la versión de los datos); las tablas de informes se vuelven a llenar solas con el repaso. Queda registrado en auditoría (`negocio_copiado`).
+  - Solo lo puede hacer un administrador de ORDEVA; la cuenta pasa por la revisión de administrador del servidor.
+- **Técnico.** Migración `20261211000000_traspasar_negocio.sql`: función `srv_admin_traspasar(negocio, correo, reemplazar, admin)` (security definer, solo `service_role`); no borra ni cambia tablas. Ruta `/admin/usuario_traspasar` en la Edge Function `vento-suscripciones` (traduce los estados a mensajes claros: destino no existe, mismo dueño, correo inválido, destino con negocio).
+- **Logo del Admin.** El APK de ORDEVA Admin tenía el ícono viejo; se reemplazó por la O negra de ORDEVA (los 5 tamaños del `ic_launcher`, iguales por md5 al de la app). El panel web ya usaba el logo nuevo. El nombre sigue siendo «ORDEVA Admin» para distinguirlo en el celular.
+- **Pruebas:**
+  - Servidor (PostgreSQL real) `traspaso` 19/19: copia a cuenta sin negocio (datos iguales al origen, versión 1, origen intacto); destino con negocio avisa y sin confirmar no pisa nada; con reemplazar sobrescribe y guarda respaldo; correo/negocio que no existen, mismo dueño, correo inválido; una cuenta normal y sin sesión no pueden copiar.
+  - Panel (admin.html) `admincopia234` 10/10: aparece el botón en cuenta dueña; correo inválido no llama al servidor; aviso con el nombre del negocio que se pisaría; Cancelar no copia; Reemplazar confirma y manda reemplazar=true; cuenta sin negocio copia directo.
+  - `revisar-migraciones` ✅ (se puede desplegar). `adminhuella233` 19/19 sigue bien (el panel carga sin errores con el código nuevo).

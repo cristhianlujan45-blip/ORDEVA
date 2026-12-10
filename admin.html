@@ -1004,7 +1004,7 @@
    Si después de recargar el servidor todavía entrega la versión vieja, no se queda recargando: deja el aviso. */
 (function(){
   'use strict';
-  var ADMIN_VERSION = '2026-12-10 · v2.0.33';
+  var ADMIN_VERSION = '2026-12-10 · v2.0.34';
   var ultima = 0, oculto = 0, inicio = Date.now();
   function corta(v){ return String(v).split('·').pop().trim(); }
   function libre(){
@@ -2348,6 +2348,7 @@
         (u.admin && u.id !== (sx.yo && sx.yo.id) ? '' : '<button class="b" type="button" data-ua="poner">✏️ Ponerle una contraseña</button>') +
         '<button class="b" type="button" data-ua="enlace">📧 Mandar enlace para cambiar la contraseña</button>' +
         (u.admin && u.id !== (sx.yo && sx.yo.id) ? '' : '<button class="b" type="button" data-ua="sesiones">🚪 Cerrar sesión en todos sus equipos</button>') +
+        ((u.negocios || []).some(n => n.rol === 'dueno') ? '<button class="b" type="button" data-ua="copiar">📦 Copiar su negocio a otra cuenta</button>' : '') +
         '<button class="b" type="button" data-ua="lic">🎁 Darle una licencia</button>' +
         (u.confirmado ? '' : '<button class="b" type="button" data-ua="confirmar">✅ Confirmar su correo</button>') +
         (u.admin ? '' : '<button class="b" type="button" data-ua="bloq">' + (u.bloqueado ? '🔓 Desbloquear la cuenta' : '⛔ Bloquear la cuenta') + '</button>') +
@@ -2365,6 +2366,36 @@
     if(a === 'sesiones' && !confirm('¿Cerrar la sesión de ' + u.email + ' en todos sus equipos? La contraseña no cambia: en cada equipo le pide entrar otra vez (con internet). Úsalo si perdió o le robaron un celular.')) return;
     // ¿Es la cuenta del administrador mismo o su cuenta de cliente (correo+cliente@…)?
     const miCuenta = e => { const base = x => String(x || '').toLowerCase().replace(/\+[^@]*@/, '@'); return !!(sx.yo && sx.yo.email && base(e) === base(sx.yo.email)); };
+    if(a === 'copiar'){
+      // 📦 Copiar el negocio de ESTA cuenta a otra cuenta (la de origen NO se toca). Si el destino ya tiene negocio, se pide confirmar.
+      const neg = (u.negocios || []).find(n => n.rol === 'dueno'); if(!neg){ toast('Esta cuenta no tiene un negocio propio para copiar.'); return; }
+      res.innerHTML = '<div class="card" style="margin-top:12px"><b>📦 Copiar «' + esc(neg.nombre) + '» a otra cuenta</b>' +
+        '<p class="soft" style="margin:6px 0">Se copian los productos, inventario, ventas, fiados y el historial a la cuenta que escribas. <b>Esta cuenta (' + esc(u.email) + ') NO se toca.</b> El equipo (empleados) y el plan no se copian: la otra cuenta queda como dueña con su propio plan. La otra cuenta debe existir ya en ORDEVA.</p>' +
+        '<label class="soft" style="display:block;margin-top:4px">Correo de la cuenta a la que se copia<input id="cpEmail" type="email" autocomplete="off" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="correo@ejemplo.com" style="width:100%;box-sizing:border-box;margin-top:4px"></label>' +
+        '<div class="row"><button class="b p" type="button" id="cpGo">📦 Copiar el negocio</button></div><div id="cpRes"></div></div>';
+      $('cpEmail').focus();
+      const copiar = async (reemplazar) => {
+        const email = String($('cpEmail').value || '').trim().toLowerCase();
+        if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ $('cpRes').innerHTML = '<p class="bad-t">Escribe un correo válido.</p>'; return; }
+        $('cpGo').disabled = true; $('cpRes').innerHTML = '<p class="soft"><span class="spin"></span> Copiando…</p>';
+        let j; try{ j = await sxApi('usuario_traspasar', { negocio: neg.id, email, reemplazar: !!reemplazar }); }
+        catch(err){ $('cpGo').disabled = false; $('cpRes').innerHTML = '<p class="bad-t">⚠️ ' + esc(sxMsgError(err)) + '</p>'; return; }
+        $('cpGo').disabled = false;
+        const t = j.traspaso || {};
+        if(t.estado === 'destino_con_negocio'){
+          $('cpRes').innerHTML = '<div class="card" style="border-color:#c0392b;margin-top:10px"><b>⚠️ Esa cuenta ya tiene un negocio: «' + esc((t.negocio_destino || {}).nombre || '') + '»</b>' +
+            '<p class="soft" style="margin:6px 0">Si reemplazas, <b>se pierde lo que esa cuenta tenía en ese negocio</b> y queda la copia de «' + esc(neg.nombre) + '». Esto no se puede deshacer.</p>' +
+            '<div class="row"><button class="b no" type="button" id="cpReemp">Reemplazar de todos modos</button><button class="b" type="button" id="cpCancel">Cancelar</button></div></div>';
+          $('cpReemp').onclick = () => { if(confirm('¿Seguro? Se reemplaza el negocio de ' + email + ' con una copia de «' + neg.nombre + '». No se puede deshacer.')) copiar(true); };
+          $('cpCancel').onclick = () => { $('cpRes').innerHTML = ''; };
+          return;
+        }
+        $('cpRes').innerHTML = '<p class="ok-t">✅ Listo: ' + (t.reemplazo ? 'se reemplazó el negocio de ' : 'se copió el negocio a ') + esc(email) + '. Le llega a sus celulares cuando abra ORDEVA.</p>';
+        toast('📦 Negocio copiado a ' + email, 5000);
+      };
+      $('cpGo').onclick = () => copiar(false);
+      return;
+    }
     if(a === 'poner'){
       // Escribir la contraseña que el administrador quiera (dos veces, con 👁), y si la app le pide cambiarla al entrar.
       res.innerHTML = '<div class="card" style="margin-top:12px"><b>✏️ Contraseña nueva para ' + esc(u.email) + '</b>' +
