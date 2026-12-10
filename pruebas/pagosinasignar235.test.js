@@ -27,7 +27,7 @@ const BASE = process.env.VENTO_BASE || 'http://localhost:8765';
     await p.fill('#authBiz', 'Bar Globo'); await p.fill('#authUser', 'ana'); await p.fill('#authPass', 'clave123'); await p.click('#authBtn'); await p.waitForTimeout(1500);
     await p.evaluate(() => {
       document.querySelectorAll('.overlay.show').forEach(o => o.classList.remove('show'));
-      data.pagos = data.pagos || {}; data.pagos.on = true; saveData();
+      data.pagos = data.pagos || {}; data.pagos.on = true; data.pagos.globo = true; saveData();   // 2.0.36: el globo viene apagado; aquí se prende
       window.ventoHablar = () => {};
     });
     // No hay mesas que deban ese valor → el pago queda sin asignar.
@@ -41,10 +41,10 @@ const BASE = process.env.VENTO_BASE || 'http://localhost:8765';
     chk('5. El pago quedó sin asignar (no se lo inventó a ninguna mesa)', await p.evaluate(() => window.pagosSinAsignar()) === 1);
     let t = await badge();
     chk('1. Aparece el globo de pagos sin asignar', !!t, t);
-    chk('2. Dice cuántos y cuánto («1 pago sin asignar · $7.000»)', /1 pago sin asignar/.test(t) && /\$7\.000/.test(t) && /asignar/.test(t), t);
+    chk('2. Dice cuántos y cuánto («1 sin registrar · $7.000»)', /💜 1 sin registrar/.test(t) && /\$7\.000/.test(t), t);
 
     // Tocar el globo abre el panel «Pagos de hoy»
-    await p.click('#pagoBadge');
+    await p.click('#pagoBadge .pb-ir');
     await p.waitForTimeout(300);
     chk('2. Tocar el globo abre el panel de pagos', await p.evaluate(() => { const o = document.getElementById('pagosPanelOv'); return !!o && o.classList.contains('show'); }));
     await cerrar();
@@ -54,13 +54,13 @@ const BASE = process.env.VENTO_BASE || 'http://localhost:8765';
     await cerrar();
     await p.evaluate(() => window.pagosBadgeActualizar && window.pagosBadgeActualizar());
     t = await badge();
-    chk('4. Dos pagos sin asignar → «2 pagos sin asignar · $10.000»', /2 pagos sin asignar/.test(t) && /\$10\.000/.test(t), t);
+    chk('4. Dos pagos sin asignar → «2 sin registrar · $10.000»', /💜 2 sin registrar/.test(t) && /\$10\.000/.test(t), t);
 
     // Registrar uno en una cuenta → el globo baja; registrar el otro → desaparece
     await p.evaluate(() => { data.tables = data.tables || {}; data.tables[1] = { items: [], people: [] }; if((data.tableCount || 0) < 1) data.tableCount = 1; saveData();
       const l = (data.pagos.lista || []).filter(x => !x.aplicado); window.pagoRegistrar(l[0], 1); });
     await p.evaluate(() => window.pagosBadgeActualizar && window.pagosBadgeActualizar());
-    chk('3. Al registrar uno, el globo baja a 1', /1 pago sin asignar/.test(await badge() || ''), await badge());
+    chk('3. Al registrar uno, el globo baja a 1', /💜 1 sin registrar/.test(await badge() || ''), await badge());
     await p.evaluate(() => { const l = (data.pagos.lista || []).filter(x => !x.aplicado); window.pagoRegistrar(l[0], 1); window.pagosBadgeActualizar && window.pagosBadgeActualizar(); });
     chk('3. Al registrar el último, el globo desaparece', (await badge()) === null && await p.evaluate(() => window.pagosSinAsignar()) === 0);
 

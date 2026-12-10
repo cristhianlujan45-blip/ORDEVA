@@ -711,3 +711,10 @@ Pedido (con captura del celular): «cuando escribo una letra ya deben aparecer l
 - **Globo visible de «pagos sin asignar».** Cuando hay pagos confirmados que no se han pegado a ninguna cuenta, sale un globo morado fijo: «💜 N pagos sin asignar · $total · Tócalo para asignar». Tocarlo abre el panel «💜 Pagos de hoy», donde se registra cada uno en su cuenta (ya existía el botón «Registrar»). El globo se actualiza solo: al llegar un pago, al registrarlo, al elegir «Solo guardar» y al volver a la app.
 - **Privado.** Solo lo ve el dueño/administrador (los montos de Nequi son privados): a un cajero no le aparece el globo con valores. No cambia el cruce automático ni registra nada solo.
 - **Pruebas:** `pagosinasignar235` 8/8 (aparece con el valor correcto, suma dos pagos, abre el panel, desaparece al registrar; `pagosSinAsignar()` refleja lo real, no inventa). Sin regresiones: `pagosaviso` 95/95, `pagostodos` 17/17, `alertaspagos` 13/13.
+
+## 2.0.36 · Registrar los pagos es opcional y el globo morado se oculta
+
+- Globo morado de pagos sin registrar: **apagado de entrada**. Se prende en 💜 Pagos → «⚙️ Opciones de registrar». Va en una sola línea («💜 N sin registrar · $X»), tiene ✕ para ocultarlo (queda guardado) y se esconde solo mientras hay una ventana abierta (ya no tapa «Verificar comprobante» ni «Configuración»).
+- Nueva casilla «Al llegar un pago, preguntarme en qué cuenta registrarlo» (marcada de entrada, como antes). Si se desmarca, el pago llega, avisa y queda en el historial, pero **no** sale la ventana obligatoria. Desde el historial «Registrar» sigue funcionando.
+- La pantalla «Esperando el pago» del cobro no cambia.
+- Prueba nueva `pagosopcional236` (17/17); ajustada `pagosinasignar235` (8/8); regresión de pagos verde: pagosaviso 95, confirmapago 61, pagosequipos 52, cajamas 45, pagostodos 17, alertaspagos 13, cajaqr 13.
