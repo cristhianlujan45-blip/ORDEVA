@@ -159,6 +159,18 @@ export async function accionAdmin(env: Env, db: Db, adminId: string, accion: str
       if (!b.clave) await db.rpc("srv_marcar_cambiar_clave", { p_usuario: id, p_si: true });
       return { ok: true, id, email, clave, negocio };
     }
+    case "usuario_traspasar": {
+      // Copiar un negocio de una cuenta a otra (la de origen NO se toca). Si el destino ya tiene negocio, el servidor
+      // responde estado 'destino_con_negocio' y el panel pide confirmar antes de reemplazar (p_reemplazar = true).
+      const negocio = uuid(b.negocio, "negocio");
+      const email = String(b.email || "").trim().toLowerCase();
+      if (!CORREO.test(email)) throw new ErrorVento("correo_invalido", "Escribe un correo válido de la cuenta a la que vas a copiar el negocio.", 400);
+      const r = await db.rpc<Record<string, unknown>>("srv_admin_traspasar", { p_negocio: negocio, p_email: email, p_reemplazar: !!b.reemplazar, p_admin: adminId });
+      if (r.estado === "origen_no_existe") throw new ErrorVento("no_existe", "No se encontró el negocio que quieres copiar.", 404);
+      if (r.estado === "destino_no_existe") throw new ErrorVento("destino_no_existe", "No hay ninguna cuenta con ese correo. Créala primero (➕ Crear cuenta de cliente) o revisa que esté bien escrito.", 404);
+      if (r.estado === "mismo_dueno") throw new ErrorVento("mismo_dueno", "Esa cuenta ya es la dueña de ese negocio.", 409);
+      return { ok: true, traspaso: r };
+    }
     case "soporte":
       return { ok: true, casos: await db.rpc("srv_soporte_lista", { p_estado: b.estado ? String(b.estado) : "abiertos" }) };
     case "soporte_responder":
