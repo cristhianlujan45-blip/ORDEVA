@@ -252,6 +252,12 @@
     <h2 id="lockTit" style="margin-top:10px">ORDEVA Admin</h2>
     <p class="soft" id="lockTxt">Solo para el administrador de ORDEVA. Entra con tu correo y tu contraseña de administrador.</p>
     <div id="lkEntrar">
+      <!-- 👆 2.0.33: entrar al panel con la huella de ESTE equipo (misma puerta que la contraseña; no se guarda ninguna huella ni la contraseña). -->
+      <div id="lkHuellaBox" hidden style="margin-bottom:12px">
+        <button class="b p" id="lkHuella" type="button">👆 Entrar con huella</button>
+        <p class="soft" id="lkHuellaMsg" style="margin:6px 0 0;font-size:12.5px"></p>
+        <button class="b" id="lkOtra" type="button" style="margin-top:8px" hidden>Entrar con otra cuenta</button>
+      </div>
       <!-- 1.72.4: formulario de verdad: así el celular o el computador ofrecen «¿Guardar contraseña?» y la próxima vez la
            ponen solos (en el celular, con la huella o la cara). -->
       <form id="lkForm" action="admin.html" method="post" autocomplete="on">
@@ -656,6 +662,12 @@
 
   <!-- ===================== CONFIGURAR LA APP ===================== -->
   <section data-tab="app">
+    <div class="card" id="cfgHuellaCard">
+      <h2>👆 Entrar con tu huella</h2>
+      <p class="soft">En ESTE equipo, abre ORDEVA Admin con tu huella (o la cara / el PIN del equipo) sin escribir la contraseña. Queda guardada solo en este equipo: no se guarda ninguna huella ni la contraseña, y no viaja en los respaldos. Si cierras sesión «con otra cuenta», la próxima vez escribes la contraseña una vez.</p>
+      <p class="soft" id="cfgHuellaTxt">—</p>
+      <div class="row"><button class="b p" id="cfgHuellaBtn" type="button">👆 Activar</button></div>
+    </div>
     <div class="card">
       <h2>⚙️ Lo que ven TODOS los negocios</h2>
       <p class="soft">Se publica en el archivo <code>vento-config.json</code> (rama <code>vento-config</code> de GitHub). La app de cada negocio lo lee al abrir y cada hora. Tarda 1 a 5 minutos en llegar.</p>
@@ -992,7 +1004,7 @@
    Si después de recargar el servidor todavía entrega la versión vieja, no se queda recargando: deja el aviso. */
 (function(){
   'use strict';
-  var ADMIN_VERSION = '2026-12-06 · v2.0.32';
+  var ADMIN_VERSION = '2026-12-10 · v2.0.33';
   var ultima = 0, oculto = 0, inicio = Date.now();
   function corta(v){ return String(v).split('·').pop().trim(); }
   function libre(){
@@ -1051,6 +1063,105 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const waNum = n => { n = String(n || '').replace(/\D/g, ''); if(n.length === 10) n = '57' + n; return n; };
   function toast(t, ms){ const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), ms || 3500); }
+
+  // ===== 👆 2.0.33: Entrar al panel con la huella de ESTE equipo (WebAuthn, o la huella de la app de Android) =====
+  //  Igual que en la app: es la MISMA puerta que la contraseña (no la reemplaza por detrás). NO se guarda la contraseña:
+  //  la huella solo deja volver a entrar mientras la sesión guardada sigue viva. Si cierras sesión «con otra cuenta»,
+  //  escribes la contraseña una vez. Lo guardado (una credencial de este equipo) no va en los respaldos.
+  const HUELLA_LS = 'vento-admin-huella', HUELLA_NO = 'vento-admin-huella-no';
+  const hLee = () => { try{ return JSON.parse(localStorage.getItem(HUELLA_LS) || '{}') || {}; }catch(e){ return {}; } };
+  const hGuarda = o => { try{ localStorage.setItem(HUELLA_LS, JSON.stringify(o)); }catch(e){} };
+  const hCorreo = () => { try{ return String((sx && sx.yo && sx.yo.email) || $('lkCorreo').value || '').trim().toLowerCase(); }catch(e){ return ''; } };
+  const hB64 = buf => { let s = '', a = new Uint8Array(buf); for(let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const hDeB64 = t => { t = String(t).replace(/-/g, '+').replace(/_/g, '/'); while(t.length % 4) t += '='; const s = atob(t), a = new Uint8Array(s.length); for(let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
+  const hAzar = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return a; };
+  const hVerifico = ad => { try{ const a = new Uint8Array(ad); return a.length > 32 && (a[32] & 0x04) === 0x04; }catch(e){ return false; } };
+  const hMotivoWeb = e => { const n = e && e.name; return n === 'NotAllowedError' || n === 'AbortError' ? 'cancelado' : n === 'InvalidStateError' ? 'ya-existe' : 'error'; };
+  const hAndroid = () => { const A = window.VentoAndroid; return A && typeof A.huellaEstado === 'function' && typeof A.huellaPedir === 'function' && typeof A.huellaActivar === 'function' && typeof A.huellaLista === 'function' ? A : null; };
+  const hMsg = x => ({ 'sin-huella': 'Este equipo no tiene ninguna huella guardada. Agrégala en los Ajustes del equipo y vuelve a intentar.', 'no-soporta': 'Este equipo no permite entrar con huella. Sigue entrando con tu contraseña.', 'cancelado': 'Se canceló la huella.', 'sin-verificar': 'El equipo no te verificó: entra con tu contraseña.', 'no-activada': 'La huella no está activada en este equipo.' }[x && x.motivo] || 'No se pudo con la huella. Intenta otra vez.');
+  let hDisp = null;
+  function hDisponible(){
+    const A = hAndroid();
+    if(A){ let v = 'no'; try{ const e = String(A.huellaEstado()); v = e === 'ok' ? 'ok' : e === 'sin-huella' ? 'sin-huella' : 'no'; }catch(x){} return Promise.resolve(v); }
+    if(hDisp) return hDisp;
+    hDisp = (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable && window.isSecureContext !== false)
+      ? PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v => v ? 'ok' : 'no', () => 'no') : Promise.resolve('no');
+    return hDisp;
+  }
+  const hPend = {}; let hNId = 0;
+  window.__ventoHuellaRespuesta = function(id, ok, motivo){ const p = hPend[id]; if(!p) return; delete hPend[id]; clearTimeout(p.t); p.fin({ ok: !!ok, motivo: String(motivo || '') }); };
+  function hPedirAndroid(titulo, activar){
+    const A = hAndroid(); if(!A) return Promise.resolve({ ok: false, motivo: 'no-soporta' });
+    return new Promise(fin => { const id = 'a' + Date.now().toString(36) + (++hNId);
+      hPend[id] = { fin, t: setTimeout(() => { try{ A.huellaCancelar && A.huellaCancelar(); }catch(e){} window.__ventoHuellaRespuesta(id, false, 'tiempo'); }, 90000) };
+      try{ if(activar) A.huellaActivar(id, titulo, ''); else A.huellaPedir(id, titulo, ''); }catch(e){ window.__ventoHuellaRespuesta(id, false, 'error'); } });
+  }
+  function hCrearWeb(viejo){
+    return navigator.credentials.create({ publicKey: {
+      rp: { name: 'ORDEVA Admin' }, user: { id: hAzar(16), name: hCorreo() || 'admin', displayName: hCorreo() || 'admin' },
+      challenge: hAzar(32), pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged', requireResidentKey: false },
+      excludeCredentials: viejo ? [{ type: 'public-key', id: hDeB64(viejo), transports: ['internal'] }] : [], attestation: 'none', timeout: 60000
+    } }).then(c => { if(!c || !c.rawId) return { ok: false, motivo: 'error' }; const ad = c.response && c.response.getAuthenticatorData ? c.response.getAuthenticatorData() : null; if(ad && !hVerifico(ad)) return { ok: false, motivo: 'sin-verificar' }; return { ok: true, id: hB64(c.rawId) }; }, e => ({ ok: false, motivo: hMotivoWeb(e) }));
+  }
+  function hPedirWeb(id){
+    return navigator.credentials.get({ publicKey: { challenge: hAzar(32), timeout: 60000, userVerification: 'required', allowCredentials: [{ type: 'public-key', id: hDeB64(id), transports: ['internal'] }] } })
+      .then(c => { if(!c || hB64(c.rawId) !== id) return { ok: false, motivo: 'error' }; return hVerifico(c.response.authenticatorData) ? { ok: true } : { ok: false, motivo: 'sin-verificar' }; }, e => ({ ok: false, motivo: hMotivoWeb(e) }));
+  }
+  function hActiva(correo){ const r = hLee()[correo || hCorreo()]; if(!r) return false; if(r.t === 'android'){ if(!hAndroid()) return false; try{ return String(hAndroid().huellaLista()) === 'ok'; }catch(e){ return false; } } return r.t === 'web' && !!r.id; }
+  function hQuitar(correo){ const o = hLee(); delete o[correo || hCorreo()]; hGuarda(o); }
+  function hActivar(correo){
+    correo = correo || hCorreo(); if(!correo) return Promise.resolve({ ok: false, motivo: 'sin-correo' });
+    return hDisponible().then(d => {
+      if(d === 'sin-huella') return { ok: false, motivo: 'sin-huella' };
+      if(d !== 'ok') return { ok: false, motivo: 'no-soporta' };
+      const viejo = (hLee()[correo] || {}).id || null;
+      const p = hAndroid() ? hPedirAndroid('Activar la huella en ORDEVA Admin', true).then(x => x.ok ? { ok: true, t: 'android' } : x)
+                           : hCrearWeb(viejo).then(x => x.ok ? { ok: true, t: 'web', id: x.id } : x);
+      return p.then(x => { if(!x.ok) return x; const o = hLee(); o[correo] = { t: x.t, id: x.id || null, at: Date.now() }; hGuarda(o); return { ok: true }; });
+    });
+  }
+  function hPedir(correo){ correo = correo || hCorreo(); const r = hLee()[correo]; if(!r) return Promise.resolve({ ok: false, motivo: 'no-activada' }); return r.t === 'android' ? hPedirAndroid('Entrar a ORDEVA Admin', false) : hPedirWeb(r.id); }
+  // Muestra el candado con «👆 Entrar con huella» (la sesión guardada sigue viva por debajo).
+  function hBloquearConHuella(correo){
+    $('lock').hidden = false; lkVista('entrar');
+    $('lkHuellaBox').hidden = false; $('lkHuella').hidden = false; $('lkOtra').hidden = false;
+    $('lkHuella').dataset.correo = correo || ''; $('lkHuellaMsg').textContent = correo || '';
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  }
+  function hOcultarEntrada(){ $('lkHuellaBox').hidden = true; $('lkHuella').hidden = true; $('lkOtra').hidden = true; }
+  // Después de entrar con la CONTRASEÑA: ofrecer activarla (como mucho 2 veces por correo y equipo). Es un banner con
+  //  botón (no una ventana del navegador) porque activar la huella necesita un toque de verdad de la persona.
+  function hOfrecer(correo){
+    correo = correo || hCorreo(); if(!correo || hActiva(correo) || $('hOfrecerBanner')) return;
+    let no = {}; try{ no = JSON.parse(localStorage.getItem(HUELLA_NO) || '{}') || {}; }catch(e){}
+    if((no[correo] || 0) >= 2) return;
+    hDisponible().then(d => { if(d !== 'ok' || hActiva(correo) || $('hOfrecerBanner')) return;
+      try{ no[correo] = (no[correo] || 0) + 1; localStorage.setItem(HUELLA_NO, JSON.stringify(no)); }catch(e){}
+      const bn = document.createElement('div'); bn.id = 'hOfrecerBanner';
+      bn.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:9000;max-width:520px;margin:0 auto;background:var(--card,#fff);border:1px solid var(--linea,#e5e7eb);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.18);padding:14px 16px;font-size:14px';
+      bn.innerHTML = '<div style="margin-bottom:10px">👆 <b>¿Entrar con tu huella la próxima vez?</b><br><span class="soft">Sin escribir la contraseña. Se guarda solo en este equipo.</span></div>';
+      const fila = document.createElement('div'); fila.className = 'row';
+      const si = document.createElement('button'); si.className = 'b p'; si.type = 'button'; si.id = 'hOfrecerSi'; si.textContent = '👆 Activar';
+      const no2 = document.createElement('button'); no2.className = 'b'; no2.type = 'button'; no2.textContent = 'Ahora no';
+      const quitar = () => { try{ bn.remove(); }catch(e){} };
+      no2.onclick = quitar;
+      si.onclick = async () => { si.disabled = true; let x; try{ x = await hActivar(correo); }catch(e){ x = { ok: false, motivo: 'error' }; } quitar(); toast(x.ok ? '👆 Listo: la próxima vez entras con tu huella.' : '⚠️ ' + hMsg(x), x.ok ? 5000 : 7000); hPintarCfg(); };
+      fila.appendChild(si); fila.appendChild(no2); bn.appendChild(fila); document.body.appendChild(bn);
+    });
+  }
+  function hPintarCfg(){
+    const card = $('cfgHuellaCard'); if(!card) return;
+    const correo = hCorreo();
+    hDisponible().then(d => {
+      if(d === 'no'){ $('cfgHuellaTxt').textContent = 'Este equipo no permite entrar con huella (o no es un sitio seguro).'; $('cfgHuellaBtn').hidden = true; return; }
+      $('cfgHuellaBtn').hidden = false;
+      if(hActiva(correo)){ $('cfgHuellaTxt').innerHTML = '✅ <b>Activada</b> en este equipo' + (correo ? ' para ' + esc(correo) : '') + '.'; $('cfgHuellaBtn').textContent = 'Quitar'; $('cfgHuellaBtn').className = 'b'; }
+      else{ $('cfgHuellaTxt').textContent = d === 'sin-huella' ? 'Este equipo no tiene huellas guardadas todavía: agrégalas en los Ajustes del equipo.' : 'No está activada en este equipo.'; $('cfgHuellaBtn').textContent = '👆 Activar'; $('cfgHuellaBtn').className = 'b p'; }
+    });
+  }
+  // Para las pruebas y para usarla desde la consola:
+  window.ventoAdminHuella = { disponible: hDisponible, activa: hActiva, activar: hActivar, quitar: hQuitar, pedir: hPedir, pintar: hPintarCfg };
 
   // ---------------- Datos (solo en este equipo) ----------------
   function vacio(){ return { v: 1, clientes: [], pagos: [], planes: [{ id: 'basico', nombre: 'Básico', precio: 0, sedes: 0, desc: '' }], creado: Date.now() }; }
@@ -2137,6 +2248,7 @@
     if(b.dataset.t === 'soporte') spCargar();
     if(b.dataset.t === 'errores'){ erCargar(); frCargar(); }
     if(b.dataset.t === 'licencias') lsCargar();
+    if(b.dataset.t === 'app') hPintarCfg();
   });
   async function intentar(fn, caja){
     try{ return await fn(); }
@@ -2726,7 +2838,7 @@
   $('lkOlvide').onclick = () => { lkVista('olvide'); $('lkOCorreo').value = $('lkCorreo').value; $('lkOPaso2').hidden = true; $('lkOCorreo').focus(); };
   const lkMsg = (t, malo) => { $('lkMsg').innerHTML = t ? '<span class="' + (malo ? 'bad-t' : 'soft') + '">' + t + '</span>' : ''; };
   function bloquear(msg){
-    $('lock').hidden = false; lkVista('entrar'); if(msg) lkMsg(esc(msg), true);
+    $('lock').hidden = false; lkVista('entrar'); hOcultarEntrada(); if(msg) lkMsg(esc(msg), true);   // sesión vencida: con contraseña (la huella necesita sesión viva)
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
   }
   async function adminListo(){
@@ -2736,7 +2848,7 @@
       lkMsg(esc(sxMsgError(e)), true); return false;
     }
     sx.yo = j; $('sxQuien').textContent = j.email || '';
-    $('lock').hidden = true;
+    $('lock').hidden = true; hOcultarEntrada(); hPintarCfg();
     const t = document.querySelector('#tabs button.on'); const tab = t ? t.dataset.t : 'resumen';
     if(tab === 'resumen') rsCargar(); else if(tab === 'usuarios') usCargar(); else if(tab === 'soporte') spCargar(); else if(tab === 'errores'){ erCargar(); frCargar(); } else if(tab === 'licencias') lsCargar();
     if(tab !== 'resumen') rsCargar();
@@ -2759,6 +2871,7 @@
       if(listo){
         try{ localStorage.setItem('vento-admin-correo', correo); }catch(x){}
         try{ if(window.PasswordCredential && navigator.credentials && navigator.credentials.store) await navigator.credentials.store(new PasswordCredential({ id: correo, password: clave, name: 'ORDEVA Admin' })); }catch(x){}
+        hOfrecer(correo);   // 👆 2.0.33: ofrecer entrar con la huella la próxima vez
       }
       $('lkClave').value = '';
     }catch(e){ lkMsg(esc(sxMsgError(e)), true); }
@@ -2767,6 +2880,35 @@
   // El botón es de «enviar»: Enter en la contraseña entra (una sola vez); Enter en el correo pasa a la contraseña.
   $('lkForm').addEventListener('submit', e => e.preventDefault());
   $('lkCorreo').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); $('lkClave').focus(); } };
+
+  // 👆 Entrar con la huella: valida la huella y, si la sesión guardada sigue viva, entra sin contraseña.
+  $('lkHuella').onclick = async () => {
+    const correo = $('lkHuella').dataset.correo || hCorreo();
+    $('lkHuella').disabled = true; $('lkHuellaMsg').textContent = 'Pon tu huella…';
+    let x; try{ x = await hPedir(correo); }catch(e){ x = { ok: false, motivo: 'error' }; }
+    $('lkHuella').disabled = false;
+    if(!x.ok){ if(x.motivo !== 'cancelado') $('lkHuellaMsg').innerHTML = '<span class="bad-t">' + esc(hMsg(x)) + '</span>'; else $('lkHuellaMsg').textContent = correo || ''; return; }
+    $('lkHuellaMsg').innerHTML = '<span class="spin"></span> Entrando…';
+    let ses = null; try{ ses = await sxSesion(); }catch(e){}
+    if(!ses){ hOcultarEntrada(); $('lkClave').value = ''; lkMsg('Tu sesión se cerró. Entra con tu contraseña una vez.', true); if(correo) $('lkCorreo').value = correo; return; }
+    const listo = await adminListo();
+    if(listo) hOcultarEntrada(); else $('lkHuellaMsg').textContent = correo || '';
+  };
+  // Entrar con otra cuenta: cierra la sesión de verdad (pero deja la huella de este equipo activada para la próxima vez).
+  $('lkOtra').onclick = async () => {
+    try{ const c = await sxCliente(); await c.auth.signOut({ scope: 'local' }); }catch(e){}
+    try{ localStorage.removeItem(SX_SESION); }catch(e){}
+    hOcultarEntrada(); $('lkCorreo').value = ''; $('lkClave').value = ''; lkVista('entrar'); setTimeout(() => $('lkCorreo').focus(), 50);
+  };
+  // ⚙️ Configurar la app → activar o quitar la huella de este equipo.
+  $('cfgHuellaBtn').onclick = async () => {
+    const correo = hCorreo(); if(!correo){ toast('Entra primero con tu correo de administrador.'); return; }
+    if(hActiva(correo)){ if(!confirm('¿Quitar la huella en este equipo? Volverás a entrar con la contraseña.')) return; hQuitar(correo); toast('👆 Huella quitada en este equipo.'); hPintarCfg(); return; }
+    $('cfgHuellaBtn').disabled = true;
+    let x; try{ x = await hActivar(correo); }catch(e){ x = { ok: false, motivo: 'error' }; }
+    $('cfgHuellaBtn').disabled = false;
+    toast(x.ok ? '👆 Listo: la próxima vez entras con tu huella.' : '⚠️ ' + hMsg(x), x.ok ? 5000 : 7000); hPintarCfg();
+  };
   $('lkNGo').onclick = async () => {
     const correo = $('lkNCorreo').value.trim().toLowerCase(), clave = $('lkNClave').value;
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)){ lkMsg('Escribe el correo del administrador.', true); return; }
@@ -2844,7 +2986,11 @@
         return;
       }catch(e){ lkVista('olvide'); lkMsg('📧 El enlace del correo ya se usó o venció. Pide otro aquí.', true); }
     }
-    try{ if(await sxSesion()){ lkMsg('<span class="spin"></span> Entrando…'); if(await adminListo()) return; } }catch(e){}
+    try{ const ses = await sxSesion(); if(ses){
+      const correo = String((ses.user && ses.user.email) || '').toLowerCase();
+      if(hActiva(correo)){ hBloquearConHuella(correo); return; }   // 👆 2.0.33: pide la huella antes de mostrar el panel
+      lkMsg('<span class="spin"></span> Entrando…'); if(await adminListo()) return;
+    } }catch(e){}
     if(!$('lkMsg').textContent) lkMsg('');
     try{ const g = localStorage.getItem('vento-admin-correo'); if(g && !$('lkCorreo').value) $('lkCorreo').value = g; }catch(e){}
     setTimeout(() => ($('lkCorreo').value ? $('lkClave') : $('lkCorreo')).focus(), 100);
@@ -2909,7 +3055,13 @@
     $('lockGo').onclick = ir; $('lockPin').onkeydown = e => { if(e.key === 'Enter') ir(); };
   })();
   // Cerrar el panel también cierra (en este equipo) la cuenta de ORDEVA Nube de 💳 Suscripciones.
-  $('salir').onclick = async () => { try{ const c = await sxCliente(); await c.auth.signOut({ scope: 'local' }); }catch(e){} try{ localStorage.removeItem(SX_SESION); }catch(e){} location.reload(); };
+  $('salir').onclick = async () => {
+    // 👆 2.0.33: con la huella activada, el candado BLOQUEA (deja la sesión viva) y se vuelve a entrar con la huella.
+    //    Para cerrar la sesión de verdad se usa «Entrar con otra cuenta».
+    const correo = hCorreo();
+    if(hActiva(correo)){ hBloquearConHuella(correo); return; }
+    try{ const c = await sxCliente(); await c.auth.signOut({ scope: 'local' }); }catch(e){} try{ localStorage.removeItem(SX_SESION); }catch(e){} location.reload();
+  };
 
   function copiar(t){ if(!t) return; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('📋 Copiado.'), () => prompt('Copia esto:', t)); }
   try{ $('guiaBox').appendChild($('tplGuia').content.cloneNode(true)); }catch(e){}
