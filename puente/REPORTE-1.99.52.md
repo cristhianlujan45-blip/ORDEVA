@@ -677,3 +677,13 @@ Pedido (con captura del celular): «cuando escribo una letra ya deben aparecer l
 - En la página del cliente, cuando llegaba la cuenta de la mesa, «Llevas N de M canciones» reemplazaba de inmediato el aviso de error («Esa canción ya está en la cola», cupo lleno, música apagada). Ahora un aviso de error se queda al menos 12 s.
 - Encontrado porque la prueba `musicaqr` falló en GitHub en 2.0.31. Se agregó un paso que fuerza la llegada de la cuenta: falla sin el arreglo y pasa con él.
 - Pruebas locales: musicaqr 27/27 (y 3 de 3 corridas), cancionesmesa, musicapendientes, musicafacil, musicaequipo, musicacuentas217, pedidomusica, pedidodesliza, pedidostienda, libretaletra231: todas bien.
+
+## 2.0.33 — ORDEVA Admin: entrar al panel con la huella
+- Pedido del dueño: ver/cambiar las contraseñas de las cuentas desde el admin, y entrar con huella (admin y las demás).
+- **Contraseñas:** no se pueden MOSTRAR (Supabase Auth las guarda cifradas de una sola vía; el panel ya lo advierte). Lo que sí se puede, y ya existía en 👥 Usuarios, es ponerle una nueva, dar una temporal, mandar enlace, cerrar sesiones, confirmar correo, bloquear y crear cuentas. En la app ORDEVA la huella ya existe para todos (Ajustes → Cuenta, desde 1.99.17).
+- **Nuevo:** el PANEL ORDEVA Admin (admin.html) ahora se abre con la huella del equipo (WebAuthn, o la huella de la app de Android). Misma puerta que la contraseña; NO se guarda la contraseña ni ninguna huella; no va en los respaldos.
+  - Al entrar con contraseña, ofrece activarla (banner con botón, para que el navegador pida la huella con un toque real).
+  - Con la sesión guardada viva, al abrir/recargar pide la huella antes de mostrar el panel; el candado 🔒 bloquea conservando la sesión; «Entrar con otra cuenta» cierra la sesión de verdad.
+  - Si la sesión venció, se escribe la contraseña una vez (la huella necesita sesión viva).
+  - Se activa/quita en «⚙️ Configurar la app».
+- Pruebas: `adminhuella233` 19/19 (incluye: no entra si el equipo no verifica la huella; no se guarda la contraseña). adminsub 71/71 y modulos 13/13 siguen bien.
