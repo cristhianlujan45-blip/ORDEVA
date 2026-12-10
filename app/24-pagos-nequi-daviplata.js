@@ -18,22 +18,42 @@
   // ---------- 🔴 Aviso visible de pagos SIN ASIGNAR (seguro: NO cambia el cruce automático) ----------
   // Pedido del dueño: que los pagos que no se pegaron solos a una mesa se vean muy fácil y se asignen con un toque.
   // Solo lo ve el dueño/administrador (los montos de Nequi son privados). No registra nada solo: abre el panel para elegir.
+  // 2.0.36 (pedido del dueño: «que no estorbe y que registrar sea opcional»): el globo viene APAGADO; se prende en el panel
+  // «💜 Pagos» («Recordarme los pagos sin registrar») y se apaga con su ✕. Nunca tapa una ventana abierta.
+  const pgCfg = () => (typeof data !== 'undefined' && data && data.pagos) || {};
+  const pgGloboOn = () => pgCfg().globo === true;
+  const pgPreguntar = () => pgCfg().preguntar !== false;     // al llegar un pago, preguntar en qué cuenta registrarlo (como antes)
   const pgSinAsignar = () => lista().filter(x => confirmado(x) && !x.aplicado && !x.ignorado && x.estado !== 'falso' && Date.now() - (x.t || 0) < 36 * 36e5);
   function pgBadge(){
     if(typeof document === 'undefined') return;
     let soloAdmin = true; try{ soloAdmin = (typeof authIsAdmin !== 'function') || authIsAdmin(); }catch(e){}
-    const l = soloAdmin ? pgSinAsignar() : [];
+    const l = soloAdmin && pgGloboOn() ? pgSinAsignar() : [];
     let el = document.getElementById('pagoBadge');
     if(!l.length){ if(el) el.remove(); return; }
     const total = l.reduce((a, x) => a + (x.monto || 0), 0);
+    if(!document.getElementById('pagoBadgeCss')){
+      const st = document.createElement('style'); st.id = 'pagoBadgeCss';
+      st.textContent = '#pagoBadge{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:9500;max-width:calc(100vw - 32px);display:flex;align-items:center;border-radius:999px;background:#7c3aed;color:#fff;box-shadow:0 8px 24px rgba(124,58,237,.4)}' +
+        '#pagoBadge button{border:0;background:none;color:inherit;cursor:pointer;font:700 14px/1.2 var(--font-main,system-ui)}' +
+        '#pagoBadge .pb-ir{padding:10px 6px 10px 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+        '#pagoBadge .pb-x{padding:10px 14px 10px 8px;font-size:16px;opacity:.85}' +
+        'body:has(.overlay.show) #pagoBadge{display:none}';
+      document.head.appendChild(st);
+    }
     if(!el){
-      el = document.createElement('button'); el.id = 'pagoBadge'; el.type = 'button'; el.setAttribute('aria-live', 'polite');
-      el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:9500;max-width:92vw;display:flex;align-items:center;gap:6px;padding:11px 18px;border:0;border-radius:999px;background:#7c3aed;color:#fff;font:700 15px/1.2 var(--font-main,system-ui);box-shadow:0 10px 30px rgba(124,58,237,.45);cursor:pointer';
-      el.onclick = () => { try{ window.pagosAbrirPanel(); }catch(e){} };
+      el = document.createElement('div'); el.id = 'pagoBadge'; el.setAttribute('role', 'status');
+      el.innerHTML = '<button type="button" class="pb-ir"></button><button type="button" class="pb-x" aria-label="Ocultar este aviso" title="Ocultar">✕</button>';
+      el.querySelector('.pb-ir').onclick = () => { try{ window.pagosAbrirPanel(); }catch(e){} };
+      el.querySelector('.pb-x').onclick = () => { pgSetCfg('globo', false); try{ showToast('Listo, ya no sale. Lo vuelves a prender en 💜 Pagos → «Recordarme los pagos sin registrar».', 6000); }catch(e){} };
       document.body.appendChild(el);
     }
-    el.innerHTML = '💜 ' + l.length + ' pago' + (l.length === 1 ? '' : 's') + ' sin asignar · ' + plata(total) + ' <span style="opacity:.85;font-weight:600">· Tócalo para asignar</span>';
+    el.querySelector('.pb-ir').textContent = '💜 ' + l.length + ' sin registrar · ' + plata(total);
   }
+  function pgSetCfg(k, v){
+    if(typeof data === 'undefined' || !data) return;
+    data.pagos = data.pagos || {}; data.pagos[k] = v; saveData(); pgBadge();
+  }
+  window.pagosOpciones = { globo: pgGloboOn, preguntar: pgPreguntar, poner: pgSetCfg };   // para las pruebas
   window.pagosBadgeActualizar = pgBadge;
   window.pagosSinAsignar = () => pgSinAsignar().length;   // para las pruebas
   try{ document.addEventListener('visibilitychange', () => { if(!document.hidden) pgBadge(); }); window.addEventListener('focus', pgBadge); }catch(e){}
@@ -65,6 +85,9 @@
   }
   window.pagoLlego = function(x, aMano){
     if(!x || !confirmado(x) || x.aplicado) return;
+    // 2.0.36: registrar es OPCIONAL. Si el dueño apagó «Preguntarme en qué cuenta…», el pago queda guardado en la lista
+    // («💜 Pagos») y se registra solo si él quiere (botón «Registrar»). Tocar «Registrar» (aMano) siempre abre la ventana.
+    if(!aMano && !pgPreguntar()){ try{ pgBadge(); }catch(e){} return; }
     try{ if(typeof authIsAdmin === 'function' && !authIsAdmin() && !aMano) return; }catch(e){}
     const ov = ventana(), mesas = mesasConSaldo(), sug = x.mesa && data.tables[x.mesa] ? x.mesa : null;
     const op = mesas.map(id => '<option value="' + id + '"' + (id === sug ? ' selected' : '') + '>' + esc(tableLabel(id)) + ' · debe ' + plata(saldoDe(id)) + '</option>').join('');
@@ -117,14 +140,20 @@
         if(e.target.closest('[data-pp="config"]')){ ov.classList.remove('show'); const b = document.querySelector('nav button[data-view="ajustes"]') ; try{ asisGoView('ajustes'); }catch(x){ b && b.click(); } setTimeout(() => { const c = document.querySelector('.ajustes-cat[data-cat="pagos"]'); c && c.click(); setTimeout(() => { const g = document.getElementById('pgGrupo'); g && g.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300); }, 300); return; }
         const r = e.target.closest('[data-reg]'); if(r){ const x = lista().find(y => y.id === r.dataset.reg); if(x){ x.ignorado = false; window.pagoLlego(x, true); } return; }
         const v = e.target.closest('[data-vi]'); if(v){ const x = lista().find(y => y.id === v.dataset.vi); if(x){ x.estado = 'ok'; saveData(); pintar(); window.pagoLlego(x, true); } }
-      }); }
+      });
+      ov.addEventListener('change', e => { const c = e.target.closest('[data-ppopc]'); if(c) pgSetCfg(c.dataset.ppopc, !!c.checked); }); }
     function pintar(){
       if(typeof data === 'undefined' || !data) return;   // 1.99.17: sin datos todavía
       const on = data.pagos && data.pagos.on, hoy = new Date().setHours(0, 0, 0, 0), l = lista().slice(0, 40), hoyL = lista().filter(x => x.t >= hoy);
       const ok = hoyL.filter(confirmado), porApp = {}; ok.forEach(x => { porApp[x.app] = (porApp[x.app] || 0) + x.monto; });
       const sello = x => x.estado === 'falso' ? '<span class="pp-s pp-f">🚨 Falso</span>' : x.estado === 'revisar' ? '<span class="pp-s pp-r">⚠️ Revisar</span>' : '<span class="pp-s pp-ok">✅</span>';
       ov.innerHTML = '<div class="modal" style="max-width:520px"><h2>💜 Pagos Nequi / Daviplata</h2>' +
-        (on ? '<div class="pp-total"><small>Hoy, confirmados</small><b>' + plata(ok.reduce((a, x) => a + x.monto, 0)) + '</b><span>' + (Object.entries(porApp).map(([a, v]) => a + ' ' + plata(v)).join(' · ') || 'Todavía nada hoy') + '</span></div>'
+        (on ? '<div class="pp-total"><small>Hoy, confirmados</small><b>' + plata(ok.reduce((a, x) => a + x.monto, 0)) + '</b><span>' + (Object.entries(porApp).map(([a, v]) => a + ' ' + plata(v)).join(' · ') || 'Todavía nada hoy') + '</span></div>' +
+          // 2.0.36: registrar es opcional (los pagos siempre quedan en esta lista)
+          '<details class="pp-opc"><summary>⚙️ Opciones de registrar</summary>' +
+          '<label><input type="checkbox" data-ppopc="preguntar"' + (pgPreguntar() ? ' checked' : '') + '> Al llegar un pago, preguntarme en qué cuenta registrarlo</label>' +
+          '<label><input type="checkbox" data-ppopc="globo"' + (pgGloboOn() ? ' checked' : '') + '> Recordarme los pagos sin registrar (globo morado abajo)</label>' +
+          '<small>Registrar es opcional: todos los pagos quedan guardados aquí aunque no los registres.</small></details>'
           : '<div class="pp-off"><b>Los avisos de pago no están activados.</b><br>' + (window.VentoAndroid && window.VentoAndroid.pagosAvisosTomar ? 'Prende «Recibir avisos de pagos»: la app de ORDEVA lee directo el aviso de DaviPlata o Nequi de este celular y te dice «Pago confirmado» con el valor y quién te pagó.' : 'Con la app ORDEVA para Android en el celular donde tienes DaviPlata o Nequi, cada pago que te llega sale aquí en un segundo y ORDEVA dice «Pago confirmado».') + '<br><button type="button" class="btn-primary" data-pp="guia" style="margin-top:10px">📘 Paso a paso: agregar DaviPlata o Nequi</button> <button type="button" class="btn-ghost" data-pp="config" style="margin-top:10px">⚙️ Ajustes de pagos</button></div>') +
         (l.length ? '<div class="pp-lista pnq-lista">' + l.map(x => '<div class="pp-fila' + (x.estado === 'falso' ? ' pp-tach' : '') + '"><span><b>' + plata(x.monto) + '</b> ' + esc(x.app) + (pagoDet(x).de ? ' · ' + esc(pagoDet(x).de) : '') + '<small>' + new Date(x.t).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + (x.aplicado ? ' · registrado en ' + esc(tableLabel(x.aplicado)) : x.mesa ? ' · coincide con ' + esc(tableLabel(x.mesa)) : '') + '</small></span>' + sello(x) +
           (x.estado === 'revisar' ? '<button type="button" class="btn-ghost" data-vi="' + esc(x.id) + '">Lo vi en la app</button>' : (confirmado(x) && !x.aplicado ? '<button type="button" class="btn-ghost" data-reg="' + esc(x.id) + '">Registrar</button>' : '')) + '</div>').join('') + '</div>' : (on ? '<div class="modal-sub">Aún no ha llegado ningún pago.</div>' : '')) +
@@ -200,6 +229,7 @@
   const st = document.createElement('style');
   st.textContent = '.pago-modal{max-width:420px;text-align:center}.pago-monto{font:800 40px/1.1 var(--font-main);margin:6px 0 2px;color:var(--paid,#22c55e)}.pago-go{width:100%;padding:14px;font-size:16px;margin:10px 0 6px}' +
     '.pago-otra{display:flex;gap:8px;margin:6px 0}.pago-otra select{flex:1;min-width:0;font-size:16px}' +
+    '.pp-opc{margin:4px 0 8px;font-size:14px}.pp-opc summary{cursor:pointer;color:var(--ink-soft);padding:6px 2px}.pp-opc label{display:flex;gap:10px;align-items:flex-start;padding:8px 2px;line-height:1.3}.pp-opc input{width:22px;height:22px;flex:0 0 auto;margin:0}.pp-opc small{display:block;color:var(--ink-soft);padding:2px 2px 4px}' +
     '.pp-total{display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0;background:var(--surface-2,transparent)}.pp-total b{font-size:30px}.pp-total small,.pp-total span{color:var(--ink-soft);font-size:13px}' +
     '.pp-off{border:1px dashed var(--line);border-radius:14px;padding:12px;margin:8px 0;font-size:14px;line-height:1.5}.pnq-lista.pp-lista{display:flex;flex-direction:column;max-height:46vh;overflow:auto;margin:6px 0}' +
     '.pp-fila{display:flex;gap:8px;align-items:center;padding:8px 2px;border-top:1px solid var(--line);font-size:14px}.pp-fila>span{flex:1;min-width:0;overflow-wrap:anywhere}.pp-fila small{display:block;color:var(--ink-soft);font-size:12px}.pp-tach{opacity:.7;text-decoration:line-through}' +
