@@ -534,7 +534,7 @@ const authEnlace = (() => {
     }
     // Volvió de «Continuar con Google»: el permiso es para ORDEVA Nube (no es un enlace de recuperar contraseña).
     if(q.get('nubegoogle') === '1'){
-      try{ if(tok) sessionStorage.setItem('vento-google', JSON.stringify({ a: tok, r: h.get('refresh_token') || '' })); else sessionStorage.setItem('vento-google-err', err || 'Google no dejó entrar.'); }catch(e){}
+      try{ if(tok) sessionStorage.setItem('vento-google', JSON.stringify({ a: tok, r: h.get('refresh_token') || '', gs: q.get('gs') || '' })); else sessionStorage.setItem('vento-google-err', err || 'Google no dejó entrar.'); }catch(e){}
       history.replaceState(null, '', location.pathname);
       return null;
     }

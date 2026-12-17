@@ -718,3 +718,10 @@ Pedido (con captura del celular): «cuando escribo una letra ya deben aparecer l
 - Nueva casilla «Al llegar un pago, preguntarme en qué cuenta registrarlo» (marcada de entrada, como antes). Si se desmarca, el pago llega, avisa y queda en el historial, pero **no** sale la ventana obligatoria. Desde el historial «Registrar» sigue funcionando.
 - La pantalla «Esperando el pago» del cobro no cambia.
 - Prueba nueva `pagosopcional236` (17/17); ajustada `pagosinasignar235` (8/8); regresión de pagos verde: pagosaviso 95, confirmapago 61, pagosequipos 52, cajamas 45, pagostodos 17, alertaspagos 13, cajaqr 13.
+
+## 2.0.37 · «Continuar con Google» lista para la app de Android
+
+- En la app de Android, Google no deja entrar dentro de la app: la página de Google se abre en el navegador del celular y, al terminar, vuelve con `vento://abrir?nubegoogle=1&gs=…`, que la app ya sabía abrir. No hace falta APK nuevo.
+- Marca de un solo uso (`gs`, 15 minutos): solo se acepta la vuelta de Google que pidió ese mismo equipo; un enlace falso o repetido no abre sesión.
+- El botón sigue oculto hasta que el servidor tenga Google activado (Supabase → Authentication → Providers → Google). Hay que agregar `vento://abrir**` y `https://cristhianlujan45-blip.github.io/ORDEVA/**` en Authentication → URL Configuration → Redirect URLs.
+- Prueba nueva `googleapp237` (10/10). Regresión: entrar 35, huella 35, appoweb 25, adminsub 71, adminreal 50, adminsubreal 42, adminhuella 19, admincopia 10, cuentacliente 57.
