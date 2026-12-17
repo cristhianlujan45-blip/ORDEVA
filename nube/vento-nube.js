@@ -793,9 +793,23 @@
     return fetch(c.url.replace(/\/+$/, '') + '/auth/v1/settings', { headers: { apikey: c.key } }).then(function(r){ return r.json(); })
       .then(function(j){ googleOk = !!(j && j.external && j.external.google); return googleOk; }).catch(function(){ return false; });
   }
+  // 2.0.37: en la app de Android, Google no deja entrar dentro de la app: la página se abre en el navegador del celular
+  // (Clientes.abrirFuera) y Google vuelve con «vento://abrir?…#access_token=…», que la app abre otra vez en ORDEVA.
+  // «gs» es una marca de un solo uso: solo se acepta la vuelta de Google que ESTE equipo pidió (un enlace falso no entra).
+  var GS = 'vento-google-gs';
   function conGoogle(){
-    return cliente().then(function(c){ return c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: volverBase() + '?nubegoogle=1', queryParams: { prompt: 'select_account' } } }); })
+    var a = new Uint8Array(16); crypto.getRandomValues(a);
+    var gs = Array.prototype.map.call(a, function(b){ return ('0' + b.toString(16)).slice(-2); }).join('');
+    try{ localStorage.setItem(GS, JSON.stringify({ s: gs, t: Date.now() })); }catch(e){}
+    var enApp = !!window.VentoAndroid;
+    var vuelta = (enApp ? 'vento://abrir' : volverBase()) + '?nubegoogle=1&gs=' + gs;
+    return cliente().then(function(c){ return c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: vuelta, queryParams: { prompt: 'select_account' } } }); })
       .then(function(r){ if(r.error) throw r.error; return true; });
+  }
+  // ¿Esta vuelta de Google la pidió este equipo hace menos de 15 minutos? (se gasta al revisarla)
+  function marcaGoogleOk(gs){
+    var m = null; try{ m = JSON.parse(localStorage.getItem(GS) || 'null'); localStorage.removeItem(GS); }catch(e){}
+    return !!(gs && m && m.s === gs && Date.now() - (m.t || 0) < 15 * 60000);
   }
   // Al volver de Google: la app guardó el permiso (y lo quitó de la dirección); aquí se abre la sesión con él.
   function volvioDeGoogle(){
@@ -803,6 +817,7 @@
     try{ g = JSON.parse(sessionStorage.getItem('vento-google') || 'null'); err = sessionStorage.getItem('vento-google-err') || ''; sessionStorage.removeItem('vento-google'); sessionStorage.removeItem('vento-google-err'); }catch(e){}
     if(err) return Promise.reject(new Error(err));
     if(!g || !g.a) return Promise.resolve(false);
+    if(!marcaGoogleOk(g.gs)) return Promise.reject(new Error('Esa entrada con Google no la pidió este equipo. Toca otra vez «Continuar con Google».'));
     return cliente().then(function(c){ return c.auth.setSession({ access_token: g.a, refresh_token: g.r || '' }); }).then(function(r){
       if(r.error) throw r.error;
       var u = r.data && r.data.user; if(!u || !u.email) throw new Error('Google no devolvió el correo.');
