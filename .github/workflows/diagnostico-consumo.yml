@@ -52,5 +52,10 @@ jobs:
                     substring(log_attributes['request.headers.user_agent'], 1, 45) navegador, count() veces
                     from logs where source = 'edge_logs' and timestamp > now() - interval 6 hour and toUInt16OrZero(log_attributes['response.status_code']) >= 400
                     group by cuarto, ruta, metodo, codigo, navegador order by cuarto desc limit 60"
+          echo "== Quién consulta el canal en vivo (método, tipo de navegador; sin datos)"
+          consulta "select log_attributes['request.method'] metodo, substring(log_attributes['request.headers.user_agent'], 1, 130) navegador,
+                    substring(log_attributes['request.headers.referer'], 1, 60) pagina, count() veces, max(timestamp) ultima
+                    from logs where source = 'edge_logs' and log_attributes['request.path'] = '/rest/v1/rpc/canal_leer'
+                    group by metodo, navegador, pagina order by veces desc limit 30"
           echo "== Qué campos trae un registro (para buscar el tamaño)"
           consulta "select mapKeys(log_attributes) campos from logs where source = 'edge_logs' limit 1"
