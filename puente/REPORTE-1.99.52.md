@@ -732,5 +732,6 @@ Pedido (con captura del celular): «cuando escribo una letra ya deben aparecer l
 - «Cerrar sesión» cierra solo ese equipo (`scope: 'local'`); antes cerraba la cuenta en todos.
 - Sin `no-store` en las consultas POST: el navegador pedía permiso (OPTIONS) antes de cada una (~47.000 de más al día).
 - Mesas se refrescan al corregir una venta; duración de canciones buscadas para el TV.
+- El diálogo «Factura a nombre de…» no le quita el cursor a quien ya está escribiendo.
 - Se quitaron capturas y registros de prueba de la raíz. Pruebas con la misma versión de supabase-js que producción (2.117.2).
 - Pruebas nuevas `sesionestable238` y `consultaunica238`; `googletest` al día (quedó en rojo con 2.0.37).

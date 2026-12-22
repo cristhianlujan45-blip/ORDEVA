@@ -442,7 +442,7 @@
         if(err){ ov.querySelector('#vdcErr').textContent = err; return; }
         fin(c);
       };
-      setTimeout(function(){ try{ ov.querySelector('#vdcNum').focus(); }catch(e){} }, 50);
+      setTimeout(function(){ try{ if(!ov.contains(document.activeElement)) ov.querySelector('#vdcNum').focus(); }catch(e){} }, 50);   // sin quitarle el cursor a quien ya está escribiendo
     });
   }
   document.addEventListener('click', function(e){
