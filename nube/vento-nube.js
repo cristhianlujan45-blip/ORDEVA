@@ -714,7 +714,9 @@
     if(!oyendo){             // una sola vez (antes se sumaban escuchas en cada arranque)
       oyendo = true;
       document.addEventListener('visibilitychange', function(){ if(!document.hidden) revisarNube(); });
-      window.addEventListener('online', function(){ if(st.sucio) subir(); else revisarNube(); archivosPendientes(); });
+      // 2.0.39: tras fallar, la librería se queda 60 s sin volver a pedir el permiso, aunque la señal ya haya vuelto (el negocio
+      // tardaba hasta 50 s en ponerse al día). Volvió el internet: se le quita esa pausa y se renueva enseguida.
+      window.addEventListener('online', function(){ try{ if(sb && sb.auth && sb.auth.lastRefreshFailure) sb.auth.lastRefreshFailure = null; }catch(e){} if(st.sucio) subir(); else revisarNube(); archivosPendientes(); });
     }
     abrirCanal(); pintarPunto();
     setTimeout(function(){ if(st.sucio) subir(); else revisarNube(); archivosPendientes(); }, 1500);

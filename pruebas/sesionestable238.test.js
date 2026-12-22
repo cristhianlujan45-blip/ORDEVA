@@ -43,11 +43,11 @@ if(!process.env.VENTO_LOGS) for(const k of ['log', 'warn', 'error']){ const orig
     sinInternet = false;
     if(!saco){
       await p.evaluate(() => { window.dispatchEvent(new Event('online')); data.products.push({ id: 'vuelve', name: 'Producto al volver', price: 1000, stock: 1 }); return saveData(); });
-      let llego = false; for(let i = 0; i < 50 && !llego; i++){ const r = await sb.sql("select count(*)::int n from datos_negocio where datos::text like '%Producto al volver%'"); llego = (r.rows || r)[0].n > 0; if(!llego) await p.waitForTimeout(1000); }
-      chk('1. Al volver el internet sigue sincronizando sola, sin pedir la contraseña', llego && await p.evaluate(() => document.getElementById('authOverlay').hidden));
+      let llego = false; for(let i = 0; i < 10 && !llego; i++){ const r = await sb.sql("select count(*)::int n from datos_negocio where datos::text like '%Producto al volver%'"); llego = (r.rows || r)[0].n > 0; if(!llego) await p.waitForTimeout(1000); }
+      chk('1. Al volver el internet sigue sincronizando sola en menos de 10 s, sin pedir la contraseña', llego && await p.evaluate(() => document.getElementById('authOverlay').hidden));
     }
     // 2. Cerrar sesión
-    await p.evaluate(() => window.ventoNube.salir()); await p.waitForTimeout(500);
+    await p.evaluate(() => window.ventoNube.salir()); for(let i = 0; i < 40 && !salidas.length; i++) await p.waitForTimeout(250);
     chk('2. «Cerrar sesión» cierra solo este equipo', salidas.length === 1 && salidas[0] === 'local', salidas);
   }catch(e){ mal++; console.log('❌ La prueba se cayó: ' + (e && e.stack || e)); }
   chk('Sin errores de página', !errs.length, errs);

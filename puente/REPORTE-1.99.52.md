@@ -735,3 +735,8 @@ Pedido (con captura del celular): «cuando escribo una letra ya deben aparecer l
 - El diálogo «Factura a nombre de…» no le quita el cursor a quien ya está escribiendo.
 - Se quitaron capturas y registros de prueba de la raíz. Pruebas con la misma versión de supabase-js que producción (2.117.2).
 - Pruebas nuevas `sesionestable238` y `consultaunica238`; `googletest` al día (quedó en rojo con 2.0.37).
+
+## 2.0.39 · Al volver el internet la nube se pone al día enseguida
+
+- La revisión completa encontró que, tras un corte con el permiso vencido, sincronizar podía tardar hasta 50 s: supabase-js guarda 60 s el último fallo de renovación y no vuelve a pedir. Al volver la señal se quita esa pausa: 0,5 s en los cuatro casos medidos.
+- `sesionestable238` exige ahora menos de 10 s.
