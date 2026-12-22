@@ -111,7 +111,14 @@ async function aplicarEsquema(url) {
   try {
     const archivos = [STUB].concat(fs.readdirSync(MIGRACIONES).filter((f) => f.endsWith('.sql')).sort().map((f) => path.join(MIGRACIONES, f)));
     for (const f of archivos) {
-      try { await c.query(fs.readFileSync(f, 'utf8')); } catch (e) { throw new Error('Falló ' + path.relative(RAIZ, f) + ': ' + e.message); }
+      // Los roles son de todo el PostgreSQL: dos pruebas que arrancan a la vez chocan («tuple concurrently updated»).
+      // Cada archivo va en una sola consulta (todo o nada), así que se puede repetir.
+      for (let i = 0; ; i++) {
+        try { await c.query(fs.readFileSync(f, 'utf8')); break; } catch (e) {
+          if (i < 10 && /concurrently (updated|deleted)|deadlock detected/.test(e.message)) { await c.query('rollback').catch(() => {}); await new Promise((r) => setTimeout(r, 100 + Math.random() * 400)); continue; }
+          throw new Error('Falló ' + path.relative(RAIZ, f) + ': ' + e.message);
+        }
+      }
     }
     return archivos.map((f) => path.relative(RAIZ, f));
   } finally { await c.end(); }
