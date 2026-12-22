@@ -72,7 +72,7 @@ const ADMIN = 'cristhianwkh@gmail.com', CLAVE_ADMIN = 'Clave-de-prueba-77';
     const rs = await texto('#rsKpis');
     chk('2. Resumen: negocios, equipos sin nube y soporte por responder', /1\s*Negocios/.test(rs) && /1\s*Equipos sin cuenta/.test(rs) && /1\s*Soporte sin responder/.test(rs), rs);
     chk('2. Últimos registrados con su negocio', /dueno@bar\.co/.test(await texto('#rsRecientes')) && /Bar Las Palmas/.test(await texto('#rsRecientes')));
-    chk('2. Soporte por responder en el resumen', /No me sale la factura/.test(await texto('#rsSoporte')));
+    chk('2. Soporte por responder en el resumen', await esperar(() => /No me sale la factura/.test(document.getElementById('rsSoporte').textContent)));
     chk('2. Aviso de soporte en la pestaña', (await texto('#spBadge')) === '1');
 
     // ===== 3. Usuarios =====

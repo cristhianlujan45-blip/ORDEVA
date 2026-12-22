@@ -93,10 +93,17 @@
   // conSesion: null = todavía no se sabe; false = la nube no tiene sesión de este equipo (ya en la entrada, sin sesión,
   // no se le pregunta a la nube cada pocos segundos: cada pregunta salía «sin permiso»).
   var saliendoAdrede = false, sesionAvisada = false, conSesion = null;
+  // Dónde guarda la librería la sesión de este equipo (la borra solo cuando la nube la rechaza o al salir).
+  function llaveSesion(){ try{ return 'sb-' + new URL(cfg().url).hostname.split('.')[0] + '-auth-token'; }catch(e){ return ''; } }
+  function sesionGuardada(){ try{ var k = llaveSesion(); return !!(k && localStorage.getItem(k)); }catch(e){ return false; } }
   function sinSesion(){ return conSesion === false && !!st.email; }
   function vigilarSesion(c){
     try{
       c.auth.onAuthStateChange(function(ev, sesion){
+        // 2.0.38: si al abrir falla el internet ~1 minuto y el permiso de una hora ya venció, la librería dice «sin sesión»
+        // (INITIAL_SESSION vacía) aunque la sesión sigue guardada y buena. Antes eso sacaba a la persona, le borraba la
+        // contraseña de este equipo y le apagaba la huella. Ahora se sigue adentro: la librería la renueva sola al volver la señal.
+        if(ev === 'INITIAL_SESSION' && !sesion && sesionGuardada()){ conSesion = null; return; }
         conSesion = !!sesion;
         // SIGNED_OUT: la nube no aceptó renovarla. INITIAL_SESSION sin sesión: este equipo tiene la cuenta pero ninguna
         // sesión guardada (se borró, o era de antes de la mudanza de la nube). En los dos casos hay que entrar otra vez.
@@ -947,14 +954,17 @@
       .then(function(r){ cambiandoClave--; return r; }, function(e){ cambiandoClave--; throw e; });
   }
   // Tras comprobar un correo para recuperar una cuenta del celular: si no se usa ORDEVA Nube, se cierra esa sesión.
-  function soltarSesion(){ if(st.email) return Promise.resolve(); return cliente().then(function(c){ return c.auth.signOut(); }).catch(function(){}); }
+  function soltarSesion(){ if(st.email) return Promise.resolve(); return cliente().then(function(c){ return c.auth.signOut({ scope: 'local' }); }).catch(function(){}); }
   function salir(){
     clearInterval(tPoll);
     try{ if(canal && sb) sb.removeChannel(canal); }catch(e){} canal = null; canalDe = '';
     var p = st.sucio ? subir() : Promise.resolve();
     saliendoAdrede = true;
-    return p.then(function(){ return cliente(); }).then(function(c){ return c.auth.signOut(); }).catch(function(){})
+    // 2.0.38: «local» = solo este equipo. Sin decirlo, la librería cerraba la cuenta en TODOS los equipos (salir en el celular
+    // sacaba al computador). Para cerrar los demás está «Cerrar sesión en todos mis otros equipos».
+    return p.then(function(){ return cliente(); }).then(function(c){ return c.auth.signOut({ scope: 'local' }); }).catch(function(){})
       .then(function(){
+        try{ var k = llaveSesion(); if(k) localStorage.removeItem(k); }catch(e){}   // sin internet la librería la dejaba guardada
         // 1.99.16: lo que queda en este equipo sigue siendo de ese negocio: se anota, para que al entrar con OTRA cuenta
         // no se mezcle con la suya ni se suba como si fuera de ella (app/04h authVinculoCuenta).
         if(st.negocio) lsSet(K_PREVIO, { id: st.negocio.id, sede: st.sede || sedeActual(), t: Date.now() });

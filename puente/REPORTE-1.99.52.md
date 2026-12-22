@@ -725,3 +725,12 @@ Pedido (con captura del celular): «cuando escribo una letra ya deben aparecer l
 - Marca de un solo uso (`gs`, 15 minutos): solo se acepta la vuelta de Google que pidió ese mismo equipo; un enlace falso o repetido no abre sesión.
 - El botón sigue oculto hasta que el servidor tenga Google activado (Supabase → Authentication → Providers → Google). Hay que agregar `vento://abrir**` y `https://cristhianlujan45-blip.github.io/ORDEVA/**` en Authentication → URL Configuration → Redirect URLs.
 - Prueba nueva `googleapp237` (10/10). Regresión: entrar 35, huella 35, appoweb 25, adminsub 71, adminreal 50, adminsubreal 42, adminhuella 19, admincopia 10, cuentacliente 57.
+
+## 2.0.38 · Auditoría: la sesión ya no se cierra sola y la mitad de consultas en vivo
+
+- Abrir con el permiso vencido y ~1 minuto de internet malo sacaba de la cuenta, borraba la clave local y apagaba la huella. Ahora sigue adentro mientras la sesión esté guardada; la librería la renueva al volver la señal.
+- «Cerrar sesión» cierra solo ese equipo (`scope: 'local'`); antes cerraba la cuenta en todos.
+- Sin `no-store` en las consultas POST: el navegador pedía permiso (OPTIONS) antes de cada una (~47.000 de más al día).
+- Mesas se refrescan al corregir una venta; duración de canciones buscadas para el TV.
+- Se quitaron capturas y registros de prueba de la raíz. Pruebas con la misma versión de supabase-js que producción (2.117.2).
+- Pruebas nuevas `sesionestable238` y `consultaunica238`; `googletest` al día (quedó en rojo con 2.0.37).

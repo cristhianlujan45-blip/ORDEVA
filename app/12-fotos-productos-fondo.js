@@ -427,7 +427,7 @@ function castBuscarYTransmitir(){ transmitirTV(); }
 /* Entorno y estado de la transmisión. Chromecast / Google TV / Android TV se manejan más abajo
    (ccTransmitir): abren la app de YouTube del TV. Los Smart TV LG/Samsung sin Chromecast se
    conectan con «Vincular con código de TV» (sección YouTube del TV). */
-const MESORA_VERSION = '2026-12-17 · v2.0.37';
+const MESORA_VERSION = '2026-12-22 · v2.0.38';
 // Visible en Ajustes: así se puede confirmar de un vistazo si la app ya tomó la última versión.
 try{ const ve = document.getElementById('appVersionEl'); if(ve){   // «ORDEVA 1.99.2 · 14 nov 2026» (antes «versión v1.99.2 (2026-11-14)», con la «v» repetida y la fecha en formato técnico)
   const pz = MESORA_VERSION.split('·'), num = pz.pop().trim().replace(/^v/i, ''), f = (pz[0] || '').trim().split('-');
@@ -917,7 +917,7 @@ async function transmitirTV(){
       let vid = '';
       for(const x of pend.slice(0, 5)){
         let it = vm().cola().find(y => y.id === x.id);
-        if(it && !it.vid && !it.novid){ try{ const v = await vm().ySearch(it.song); const l = vm().cola(); it = l.find(y => y.id === x.id); if(it){ if(v){ it.vid = v; if(ytDurCache[v]) it.dur = ytDurCache[v]; } else it.novid = true; SS('vito_cola', l); } }catch(e){} }
+        if(it && !it.vid && !it.novid){ try{ const v = await vm().ySearch(it.song); const l = vm().cola(); it = l.find(y => y.id === x.id); if(it){ if(v){ it.vid = v; const dv = vm().durDe ? vm().durDe(v) : 0; if(dv) it.dur = dv; } else it.novid = true; SS('vito_cola', l); } }catch(e){} }
         if(it && it.vid){ vid = it.vid; const l = vm().cola(), z = l.find(y => y.id === it.id); if(z){ z.done = true; z.cast = true; } SS('vito_cola', l); SS('vito_now', it); break; }
       }
       if(!vid){ showToast('No hay canciones en cola para transmitir. Los clientes las piden con el QR de su mesa.', 5000); SS(CAST_KEY, {}); return; }

@@ -6,7 +6,7 @@
     "test": "bash correr.sh"
   },
   "devDependencies": {
-    "@supabase/supabase-js": "^2.117.2",
+    "@supabase/supabase-js": "2.117.2",
     "acorn": "^8.14.0",
     "acorn-walk": "^8.3.4",
     "pg": "^8.23.1",

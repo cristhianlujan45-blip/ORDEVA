@@ -43,7 +43,7 @@
     const ac = typeof AbortController !== 'undefined' ? new AbortController() : null, to = ac ? setTimeout(() => ac.abort(), 8000) : null;
     let r, t;
     try{
-      r = await fetch(c.url + '/rest/v1/rpc/' + fn, { method: 'POST', cache: 'no-store', signal: ac ? ac.signal : undefined, headers: { apikey: c.key, Authorization: 'Bearer ' + c.key, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) });
+      r = await fetch(c.url + '/rest/v1/rpc/' + fn, { method: 'POST', signal: ac ? ac.signal : undefined, headers: { apikey: c.key, Authorization: 'Bearer ' + c.key, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) });
       t = await r.text();
     }catch(e){ fallos++; sinRed(); const x = new Error('Sin conexión. Revisa el internet.'); x.codigo = 'red'; throw x; }
     finally{ if(to) clearTimeout(to); }

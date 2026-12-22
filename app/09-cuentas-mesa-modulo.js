@@ -1284,7 +1284,7 @@ function agregarCancion(mesa,song,reqId,op){
 }
 window.vitoAddSong=(mesa,song)=>{const r=agregarCancion(mesa,song);try{renderMusica();}catch(e){}return r.msg;};
 // Para ORDEVA (y la campana): leer y manejar la cola sin duplicar su lógica.
-window.vitoMusica={cola:()=>cola(),hist:()=>mzHist(),actual:()=>mzActual(),saltar:()=>mzSaltar(),cancelar:id=>{if(mqOtro())mqPub({t:'cmd',a:'quitar',id});mzTermino(id,'cancelled');try{tvPublicar(true);renderMusica();}catch(e){}},auto:()=>AUTO(),tv:()=>tvOn()};
+window.vitoMusica={durDe:v=>ytDurCache[v]||0,cola:()=>cola(),hist:()=>mzHist(),actual:()=>mzActual(),saltar:()=>mzSaltar(),cancelar:id=>{if(mqOtro())mqPub({t:'cmd',a:'quitar',id});mzTermino(id,'cancelled');try{tvPublicar(true);renderMusica();}catch(e){}},auto:()=>AUTO(),tv:()=>tvOn()};
 // Rotación justa: cada mesa tiene «turnos». Su 1.ª canción va en la ronda 1, la 2.ª en la ronda 2…
 // y lo que ya le sonó en la última hora cuenta: una mesa que ya escuchó 3 no se adelanta a una
 // que no ha escuchado ninguna. Dentro de la misma ronda manda el orden de llegada.

@@ -246,7 +246,7 @@ function pagoHuella(t){
   function pgFrasesCargar(){
     const c = pgFrasesCfg(); if(!c) return Promise.resolve(pgFr);
     if(pgFrPidiendo) return pgFrPidiendo;
-    pgFrPidiendo = fetch(c.url + '/rest/v1/rpc/frases_pago_lista', { method: 'POST', headers: { apikey: c.key, Authorization: 'Bearer ' + c.key, 'Content-Type': 'application/json' }, body: '{}', cache: 'no-store' })
+    pgFrPidiendo = fetch(c.url + '/rest/v1/rpc/frases_pago_lista', { method: 'POST', headers: { apikey: c.key, Authorization: 'Bearer ' + c.key, 'Content-Type': 'application/json' }, body: '{}' })
       .then(r => r.ok ? r.json() : null).then(j => {
         if(j && Array.isArray(j.l)){ pgFr = { v: j.v || 0, l: j.l.filter(x => x && x.t), t: Date.now() }; try{ localStorage.setItem(PG_FR_KEY, JSON.stringify(pgFr)); }catch(e){} }
         else pgFr.t = Date.now();

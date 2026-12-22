@@ -83,7 +83,7 @@
     if(typeof invOnSale === 'function'){ invOnSale({ productId: p.id }, -d); return; }
     if(p.stock != null && p.stock !== '' && isFinite(+p.stock)) p.stock = +p.stock + d;
   }
-  function refrescar(){ try{ renderHistorial(); }catch(x){} try{ typeof renderTables === 'function' && renderTables(); }catch(x){} }
+  function refrescar(){ try{ renderHistorial(); }catch(x){} try{ typeof renderMesas === 'function' && renderMesas(); }catch(x){} }
   /* 🚫 1.99.1 · Anular en vez de borrar (plan: puente/egm/PLAN-ANULAR-VENTAS.md). La venta SALE de data.history (por eso
      ninguna suma cambia: cierres, estadísticas, contabilidad…) y queda guardada en data.anuladas con quién, cuándo y por
      qué. Los cierres de caja de un día anulado se guardan en la misma lista (tipo 'cierre'). No se recorta. */
