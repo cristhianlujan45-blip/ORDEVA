@@ -10,6 +10,9 @@ jobs:
   mover:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -17,4 +20,4 @@ jobs:
           NUEVA=d20d613d82410e0afe4faf68c50a89f365f5e4bf
           A=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/pc" --jq .object.sha)
           [ "$A" = "$VIEJA" ] || { echo "La etiqueta no está donde se esperaba: $A"; exit 1; }
-          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/pc" -f sha="$NUEVA" -F force=true --jq .object.sha
+          git push --force-with-lease=refs/tags/pc:"$VIEJA" origin "$NUEVA:refs/tags/pc"
