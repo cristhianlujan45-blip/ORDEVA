@@ -1760,8 +1760,25 @@ function wireAccountUI(){
     rvTg.checked = !!data.musicaRevisar;
     rvTg.onchange = () => { data.musicaRevisar = !!rvTg.checked; saveData();
       // Al apagarlo, las que esperaban aprobación entran a la cola (no se quedan esperando para siempre)
-      if(!data.musicaRevisar) try{ const vm = window.vitoMod; vm.cola().filter(x => x.revisar && !x.done).forEach(x => vm.mzAprobar(x.id)); }catch(e){}
+      // (las que esperan que confirmes el pago siguen esperando: esas las suelta el ✅ o apagar el cobro)
+      if(!data.musicaRevisar) try{ const vm = window.vitoMod; vm.cola().filter(x => x.revisar && !x.done && !x.pago).forEach(x => vm.mzAprobar(x.id)); }catch(e){}
       showToast(data.musicaRevisar ? '🛡️ Las canciones del QR quedan «Por aprobar» en Música: suenan cuando tocas ✅.' : '🎵 Las canciones del QR entran solas a la cola, como siempre.', 6000); };
+  }
+  // 💰 Rocola cobrada (opcional). Apagado (lo normal): las mesas piden gratis. Encendido: el QR muestra el precio y la canción
+  // queda «💰 Por confirmar pago» hasta que el dueño toca ✅ (no se cobra sola: el cliente transfiere y el dueño revisa).
+  const cbTg = document.getElementById('musicaCobroToggle'), cbPr = document.getElementById('musicaCobroPrecios');
+  const pIn = document.getElementById('musicaPrecioIn'), pPIn = document.getElementById('musicaPrecioPrimeraIn');
+  if(cbTg){
+    const precios = () => { if(cbPr) cbPr.hidden = !data.musicaCobro; if(pIn) pIn.value = window.vitoMod && window.vitoMod.mzPrecios ? window.vitoMod.mzPrecios().c : (data.musicaPrecio || 1000); if(pPIn) pPIn.value = window.vitoMod && window.vitoMod.mzPrecios ? window.vitoMod.mzPrecios().p : (data.musicaPrecioPrimera || 3000); };
+    const publicar = () => { try{ if(window.vitoPublicarCatalogo) window.vitoPublicarCatalogo(true); }catch(e){} };
+    cbTg.checked = !!data.musicaCobro; precios();
+    cbTg.onchange = () => { data.musicaCobro = !!cbTg.checked; saveData(); precios(); publicar();
+      // Al apagarlo, las que esperaban el pago ya no se cobran: entran a la cola (o a «Por aprobar» si revisas las del QR)
+      if(!data.musicaCobro) try{ const vm = window.vitoMod; vm.cola().filter(x => x.pago && x.revisar && !x.done).forEach(x => { if(data.musicaRevisar) vm.mzQuitarPago(x.id); else vm.mzAprobar(x.id); }); }catch(e){}
+      try{ window.vitoMod && window.vitoMod.renderMusica && window.vitoMod.renderMusica(); }catch(e){}
+      showToast(data.musicaCobro ? '💰 Cobro de canciones encendido: el QR muestra el precio y suenan cuando confirmas el pago con ✅.' : '🎵 Cobro apagado: las mesas piden canciones gratis.', 6000); };
+    const guardarPrecio = (inp, k, def) => { if(!inp) return; inp.onchange = () => { let n = Math.round(Number(inp.value) || 0); if(!(n > 0)) n = def; n = Math.min(n, 200000); data[k] = n; saveData(); precios(); publicar(); showToast('💰 Listo: ' + (k === 'musicaPrecio' ? 'canción normal' : 'canción de primera') + ' a $' + n.toLocaleString('es-CO') + '.'); }; };
+    guardarPrecio(pIn, 'musicaPrecio', 1000); guardarPrecio(pPIn, 'musicaPrecioPrimera', 3000);
   }
   const pwTx = document.getElementById('musicaPalabrasTxt');
   if(pwTx){

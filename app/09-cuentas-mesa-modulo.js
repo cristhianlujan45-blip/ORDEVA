@@ -796,7 +796,7 @@ function procesar(txt){
       if(typeof musicaOn==='function'&&!musicaOn()){mzResponder(rid,'apagada',id,{n:'Música apagada'});return;}
       if(tSrv&&Number(o.at)>0&&tSrv-Number(o.at)>60*6e4){mzResponder(rid,'vieja',id,{n:'Llegó muy tarde'});return;}
       const cn0=qCanalOk(window.__canalTopic)?window.__canalTopic:qCfg().topic;
-      const r=agregarCancion(id,String(o.s||'').slice(0,120),rid,{sc,vid:o.vid,canal:cn0});
+      const r=agregarCancion(id,String(o.s||'').slice(0,120),rid,{sc,vid:o.vid,canal:cn0,pg:o.pg&&typeof o.pg==='object'?o.pg:null});
       // Mesa sin cupo: se le avisa al celular que la pidió (por el canal de estados) en vez de dejarla esperando.
       if(r.limite){mzResponder(rid,'limite',id,{min:r.min,max:r.max||mzMax(),n:'Sin cupo: otra en '+r.min+' min'},cn0);return;}
       if(r.nuevo===true&&notifMusica()){showToast(r.msg+(mzSinReproductor()?' · Para que suene: Música → «🎶 Activar música automática».':''),mzSinReproductor()?8000:0);ventoAvisoCel('🎵 Canción · '+tableLabel(id),String(o.s||'').slice(0,120),'musica');}renderMusica();return;}
@@ -1248,7 +1248,7 @@ function agregarCancion(mesa,song,reqId,op){
   }
   // 🎵 1.99.19 (auditoría): la MISMA canción que ya pidió OTRA mesa y todavía no termina (esperando o sonando) no se pone
   // dos veces seguidas: el pedido se une al que ya está, no gasta cupo, y a esa mesa se le avisa igual (en cola, sonando, sonó).
-  if(!reenviar&&mzEsQR(reqId)&&!op.sc){
+  if(!reenviar&&mzEsQR(reqId)&&!op.sc&&!mzCobro()){   // 💰 con cobro, cada mesa paga y suena la suya
     const igual=l.find(x=>mzUnible(x)&&x.mesa!==mesa&&normVoiceText(x.song||'')===nk);
     if(igual){
       const ll=cola(),it0=ll.find(y=>y.id===igual.id);
@@ -1266,13 +1266,15 @@ function agregarCancion(mesa,song,reqId,op){
   const it={id:now+'-'+Math.random().toString(36).slice(2,6),reqId:reqId||null,mesa,mesaNombre:tableLabel(mesa),song:song.slice(0,120),pedido:pedidoOriginal,title:lim.title.slice(0,80),artist:lim.artist.slice(0,60),ts:now,done:false,status:'pending'};
   if(op.sc)it.sc=true;
   if(mzEsQR(reqId)&&!reenviar&&mzRevisarQR())it.revisar=true;   // 🛡️ espera a que la aprueben en Música (solo lo del QR)
+  if(mzEsQR(reqId)&&!reenviar&&mzCobro()){it.pago=mzPagoDe(op.pg);it.revisar=true;}   // 💰 espera a que confirmen el pago
   if(qCanalOk(op.canal))it.canal=op.canal;
   // El video que tocó el cliente: solo con el código de su mesa, y solo se usa si sale en la búsqueda de ESA canción (ytUno),
   // con las mismas revisiones de siempre. Así nadie pone en el TV un video cualquiera con un nombre inocente.
   if(!op.sc&&/^[\w-]{11}$/.test(String(op.vid||''))&&!ytBad().includes(String(op.vid)))it.vid0=String(op.vid);
   l.push(it);SS('vito_cola',l);mzRespaldo();
-  if(reenviar){it.enviada=now;SS('vito_cola',l);mqPub(Object.assign({t:'cmd',a:'cancion',id:it.id,mesa,s:it.song,p:pedidoOriginal,rid:reqId||it.id},it.sc?{sc:1}:{},it.vid0?{v0:it.vid0}:{},it.canal?{cn:it.canal}:{}));}
-  if(it.revisar)mzResponder(it.reqId,'cola',mesa,{n:'Esperando que la aprueben'},it.canal);else mzAvisarCliente(it,'cola');
+  if(reenviar){it.enviada=now;SS('vito_cola',l);mqPub(Object.assign({t:'cmd',a:'cancion',id:it.id,mesa,s:it.song,p:pedidoOriginal,rid:reqId||it.id},it.sc?{sc:1}:{},it.vid0?{v0:it.vid0}:{},it.canal?{cn:it.canal}:{},op.pg?{pg:op.pg}:{}));}
+  if(it.pago)mzResponder(it.reqId,'cola',mesa,{i:'💰',n:'Esperando tu pago de $'+it.pago.m.toLocaleString('es-CO'),pg:it.pago.m},it.canal);
+  else if(it.revisar)mzResponder(it.reqId,'cola',mesa,{n:'Esperando que la aprueben'},it.canal);else mzAvisarCliente(it,'cola');
   // Busca el video y la agrega sola a la lista/reproductor apenas llega el pedido,
   // sin esperar a que alguien toque "Cargar en mi lista" (antes solo pasaba con
   // ese botón, así que las canciones nuevas se quedaban esperando en silencio).
@@ -1531,7 +1533,9 @@ document.addEventListener('visibilitychange',()=>{ const t=LS(MZ_T_KEY,null); if
 // 🛡️ 1.99.19: aprobar una canción del QR que esperaba revisión: se busca su video y entra a la cola normal.
 // Las que nadie aprobó en 2 horas se quitan (al cliente le dice «La quitaron de la cola»).
 setInterval(()=>{try{if(mqOtro())return;cola().filter(x=>x.revisar&&!x.done&&Date.now()-(x.ts||0)>2*36e5).forEach(x=>mzTermino(x.id,'cancelled'));}catch(e){}},60e3);
-function mzAprobar(id){const it=mzCambiar(id,{revisar:false});if(!it)return;mzAvisarCliente(it,'cola');try{ytAgregar(id);tvPublicar(true);}catch(e){}renderMusica();}
+function mzAprobar(id){const x0=cola().find(y=>y.id===id),pg=x0&&x0.pago;
+  // 💰 pago confirmado: queda anotado (ok) y la de primera pasa adelante (suena después de la actual)
+  const it=mzCambiar(id,Object.assign({revisar:false},pg?{pago:Object.assign({},pg,{ok:Date.now()})}:{},pg&&pg.pr?{primero:Date.now()}:{}));if(!it)return;mzAvisarCliente(it,'cola');try{ytAgregar(id);tvPublicar(true);}catch(e){}renderMusica();}
 function renderMusica(){
   const L=$('mzList');if(!L||typeof data==='undefined'||!data)return;
   try{mzPlPintar();}catch(e){}
@@ -1549,10 +1553,10 @@ function renderMusica(){
   }
   o.forEach((x,i)=>{
     const d=document.createElement('div');d.className='mz-song';
-    d.innerHTML='<span>'+(i+1)+'. '+esc(x.song)+' · '+esc(mzEtq(x))+' <small class="mz-est mz-'+(x.status||'pending')+'">'+(x.revisar?'🛡️ Por aprobar':x.status==='approved'||x.ok?'En cola':'Pendiente')+' · '+new Date(x.ts).toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'})+'</small></span>';
+    d.innerHTML='<span>'+(i+1)+'. '+esc(x.song)+' · '+esc(mzEtq(x))+' <small class="mz-est mz-'+(x.status||'pending')+'">'+(x.revisar?(x.pago?esc(mzPagoTxt(x)):'🛡️ Por aprobar'):x.status==='approved'||x.ok?'En cola':'Pendiente')+(x.pago&&x.pago.d?' · 💌 '+esc(x.pago.d):'')+' · '+new Date(x.ts).toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'})+'</small></span>';
     if(x.revisar){
       // (desde otro equipo se le pide al equipo de la música, que es el que tiene la cola de verdad)
-      d.append(btn('✅',()=>{if(mqOtro()){mqPub({t:'cmd',a:'aprobar',id:x.id});mzCambiar(x.id,{revisar:false});showToast('✅ Aprobada: suena en «'+mqNombre()+'».');renderMusica();}else mzAprobar(x.id);}),
+      d.append(btn('✅',()=>{if(mqOtro()){mqPub({t:'cmd',a:'aprobar',id:x.id});mzCambiar(x.id,{revisar:false});showToast((x.pago?'💰 Pago confirmado':'✅ Aprobada')+': suena en «'+mqNombre()+'».');renderMusica();}else{mzAprobar(x.id);if(x.pago)showToast('💰 Pago confirmado: '+(x.pago.pr?'suena de primera.':'entra a la cola.'));}}),
         btn('🚫',()=>{if(mqOtro())mqPub({t:'cmd',a:'quitar',id:x.id});mzTermino(x.id,'cancelled');tvPublicar(true);renderMusica();}));
       L.appendChild(d);return;
     }
@@ -1681,6 +1685,15 @@ const mzEsQR=r=>/^c[\w-]{4,40}$/.test(String(r||''));   // pedido de un CLIENTE 
 // ni a los que van a la lista de YouTube Music, que ORDEVA no sabe cuándo suenan).
 const mzUnible=x=>!!x&&!x.fondo&&!x.done?['pending','approved'].includes(x.status||'pending'):x&&!x.fondo&&x.status==='tv';
 const mzRevisarQR=()=>{try{return !!(data&&data.musicaRevisar);}catch(e){return false;}};
+// 💰 Rocola cobrada (opcional, Ajustes → Música). Apagado: las mesas piden gratis. Encendido: cada canción del QR queda
+// «💰 Por confirmar pago» y suena cuando el dueño toca ✅ (el cliente transfiere a su Nequi o llave; no se cobra sola).
+// «De primera»: suena después de la que está sonando y muestra la dedicatoria en el TV.
+const mzCobro=()=>{try{return !!(data&&data.musicaCobro);}catch(e){return false;}};
+const mzPrecios=()=>{let c=1000,p=3000;try{const a=Math.round(+data.musicaPrecio),b=Math.round(+data.musicaPrecioPrimera);if(a>0)c=a;if(b>0)p=b;}catch(e){}return{c,p};};
+// Lo que el cliente dice que paga se toma solo como «de primera sí o no» y su dedicatoria: el valor lo pone el local.
+function mzPagoDe(pg){const P=mzPrecios(),pr=!!(pg&&pg.pr),d=pr?String((pg&&pg.d)||'').replace(/[\u0000-\u001f<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,60):'';return Object.assign({m:pr?P.p:P.c,pr:pr?1:0},d?{d}:{});}
+const mzPagoTxt=x=>x&&x.pago?'💰 Por confirmar pago $'+(+x.pago.m||0).toLocaleString('es-CO')+(x.pago.pr?' · ⭐ de primera':''):'';
+function mzQuitarPago(id){const it=mzCambiar(id,{pago:null});if(it&&it.revisar)mzResponder(it.reqId,'cola',it.mesa,{n:'Esperando que la aprueben'},it.canal);renderMusica();}
 const mzMaxDur=()=>{try{const m=+(data&&data.musicaMaxMin);return (m>=3&&m<=180?m:12)*60;}catch(e){return 720;}};
 function ytMarcarBad(v){ if(!v)return; const b=ytBad(); if(!b.includes(v)){ b.push(v); SS(YT_BAD_KEY,b.slice(-400)); } }
 const SELLO_RE=/vevo|\s-\stopic$|warner|wmg|atlantic|elektra|parlophone|reprise|rhino|asylum|nonesuch|sire records/i;
@@ -2195,7 +2208,7 @@ function mqEscuchar(){
 function mqPublicarEstado(forzar){
   if(!mqSoy())return;
   const a=mzActual(),F=mzF();let pausa=false;try{pausa=!!(a&&a.fuente==='app'&&yPl&&yPl.getPlayerState&&yPl.getPlayerState()===2);}catch(e){}
-  const it=x=>({i:x.id,v:x.vid||'',s:String(x.title||x.song||'').slice(0,80),a:String(x.artist||'').slice(0,50),g:String(x.song||'').slice(0,100),m:x.mesa,mn:String(x.mesaNombre||tableLabel(x.mesa)).slice(0,30),d:x.dur||null,ts:x.ts||0,pr:x.primero||0,fo:x.fondo?1:0,rv:x.revisar?1:undefined,r:x.reqId?String(x.reqId).slice(0,40):undefined});
+  const it=x=>({i:x.id,v:x.vid||'',s:String(x.title||x.song||'').slice(0,80),a:String(x.artist||'').slice(0,50),g:String(x.song||'').slice(0,100),m:x.mesa,mn:String(x.mesaNombre||tableLabel(x.mesa)).slice(0,30),d:x.dur||null,ts:x.ts||0,pr:x.primero||0,fo:x.fondo?1:0,rv:x.revisar?1:undefined,r:x.reqId?String(x.reqId).slice(0,40):undefined,pg:x.pago||undefined});
   const est={t:'estado',ahora:a?Object.assign(it(a),{f:a.fuente||'',p:pausa?1:0}):null,q:ordenJusto(cola()).slice(0,40).map(it),fondo:F&&F.on?String(F.nombre||'').slice(0,60):''};
   const h=JSON.stringify(est);
   if(!forzar&&h===mqHash&&Date.now()-mqHashT<60e3)return;                // sin cambios: un «sigo aquí» por minuto
@@ -2209,7 +2222,7 @@ function mqAplicar(m){
   mqVisto=Date.now();
   const prev=mzActual(),l=[];
   if(prev&&(!m.ahora||m.ahora.i!==prev.id)){prev.status='played';prev.endedAt=Date.now();try{mzAlHistorial(prev);}catch(e){}}
-  const de=x=>({id:String(x.i),vid:x.v||null,title:x.s,artist:x.a,song:x.g||x.s,mesa:x.m,mesaNombre:x.mn,dur:x.d,ts:x.ts||Date.now(),primero:x.pr||0,fondo:!!x.fo,revisar:!!x.rv,reqId:x.r||null});
+  const de=x=>({id:String(x.i),vid:x.v||null,title:x.s,artist:x.a,song:x.g||x.s,mesa:x.m,mesaNombre:x.mn,dur:x.d,ts:x.ts||Date.now(),primero:x.pr||0,fondo:!!x.fo,revisar:!!x.rv,reqId:x.r||null,pago:x.pg&&typeof x.pg==='object'?x.pg:null});
   if(m.ahora)l.push(Object.assign(de(m.ahora),{status:'playing',done:true,fuente:'remoto',pausa:!!m.ahora.p,playedSeconds:m.ahora.p?m.ahora.e||0:m.ahora.e||0,progresoAt:m.ahora.p?null:Date.now(),startedAt:Date.now()-(m.ahora.e||0)*1000}));
   (m.q||[]).forEach(x=>l.push(Object.assign(de(x),{status:'approved',ok:true,done:false})));
   const ids=new Set(l.map(x=>x.id));
@@ -2234,7 +2247,7 @@ function mqComando(m){
       const rid=String(m.rid||m.id||'').slice(0,40)||null,mesa=parseInt(m.mesa,10)||0;
       // 1.95.4: el equipo de la música también respeta la música apagada y el cupo, y se lo dice al cliente.
       const cn=qCanalOk(m.cn)?m.cn:null;
-      const r=typeof musicaOn==='function'&&!musicaOn()?(mzResponder(rid,'apagada',mesa,{n:'Música apagada'},cn),null):agregarCancion(mesa,String(m.s).slice(0,120),rid,{sc:!!m.sc,vid:m.v0,canal:cn});
+      const r=typeof musicaOn==='function'&&!musicaOn()?(mzResponder(rid,'apagada',mesa,{n:'Música apagada'},cn),null):agregarCancion(mesa,String(m.s).slice(0,120),rid,{sc:!!m.sc,vid:m.v0,canal:cn,pg:m.pg&&typeof m.pg==='object'?m.pg:null});
       if(r&&r.limite)mzResponder(rid,'limite',mesa,{min:r.min,max:r.max||mzMax(),n:'Sin cupo: otra en '+r.min+' min'},cn);
       if(r&&r.nuevo===true){try{renderMusica();}catch(e){}try{if(notifMusica())showToast(r.msg);}catch(e){}}
     }
@@ -2590,7 +2603,7 @@ let tvHash='',tvHashT=0,tvES=null,tvVisto=0,tvSonando='',tvReintT=null;
 function tvPublicar(force){
   if(!tvOn()||mqOtro())return;
   const q=mzOrdenParaSonar().slice(0,15)
-    .map(x=>({i:x.id,v:x.vid,s:String(x.title||x.song).slice(0,60),a:String(x.artist||'').slice(0,40),m:String(tableLabel(x.mesa)).slice(0,20)}));
+    .map(x=>Object.assign({i:x.id,v:x.vid,s:String(x.title||x.song).slice(0,60),a:String(x.artist||'').slice(0,40),m:String(tableLabel(x.mesa)).slice(0,20)},x.pago&&x.pago.ok&&x.pago.d?{dd:String(x.pago.d).slice(0,60)}:{}));
   const msg={q,b:String(data&&data.businessName||'').slice(0,40)};
   const s=JSON.stringify(msg);
   if(!force&&s===tvHash&&Date.now()-tvHashT<5*6e4)return;
@@ -2732,6 +2745,7 @@ async function publicarCatalogo(force){
     mz: musicaOn() ? 1 : 0,
     pl: data.playOn ? 1 : 0,   // 🎮 1.97.0: ORDEVA PLAY activo (la pestaña «Play» del QR)
     cl: mzMax(),                                                         // canciones por mesa cada 15 min (0 = sin límite)
+    ...(musicaOn() && mzCobro() ? { cb: mzPrecios() } : {}),             // 💰 rocola cobrada: precio normal (c) y de primera (p)
     mo: (data.motivo || '')
   };
   // 🧩 1.76.0: si no cabe, primero se quitan las opciones (de los últimos productos hacia arriba), nunca un plato por ellas.
@@ -3195,7 +3209,7 @@ function ypMiniPintar(){
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-yp-abrir]');if(b){e.preventDefault();ypAbrir();}});
 window.vitoPanel={abrir:ypAbrir,cerrar:ypCerrar,agregar:ypAgregar,abierto:()=>ypAbierto};
-window.vitoMod = { mqTomarPorTV, mqOtro: () => mqOtro(), mqSoy: () => mqSoy(), mzOrdenParaSonar: () => mzOrdenParaSonar(), republicarMesas: () => { Object.keys(pubHash).forEach(k => { if(pubHash[k] !== undefined) pubHash[k] = '-'; }); try{ publicarCuentas(); }catch(e){} }, mzMax, yRenovarServidor, linkMesa, mCfg, mUrl, prepUrl: () => { try{ return prepUrl(); }catch(e){ return ''; } }, prepPublicar: f => { try{ prepPublicar(f); }catch(e){} }, mVistos, mPublicar, reconectarPedidos: () => { try{conectar();}catch(e){} }, qCanales, qProbarPedidos, tvOn, tvUrl, LS, SS, qCfg, yCfg, yTok, yConectar, cola, ordenJusto, mzEmpezo, mzTermino, mzProgreso, yLista, ytAgregar, ySearch, yGet, AUTO, renderMusica, esperarYT: () => cadena, yFuente: () => yFuente, ytDur, ytPosicionSiguiente, ytTanda: () => ytTanda, procesar, notifPedidos, notifMusica, agregarCancion, mzAprobar };
+window.vitoMod = { mqTomarPorTV, mqOtro: () => mqOtro(), mqSoy: () => mqSoy(), mzOrdenParaSonar: () => mzOrdenParaSonar(), republicarMesas: () => { Object.keys(pubHash).forEach(k => { if(pubHash[k] !== undefined) pubHash[k] = '-'; }); try{ publicarCuentas(); }catch(e){} }, mzMax, yRenovarServidor, linkMesa, mCfg, mUrl, prepUrl: () => { try{ return prepUrl(); }catch(e){ return ''; } }, prepPublicar: f => { try{ prepPublicar(f); }catch(e){} }, mVistos, mPublicar, reconectarPedidos: () => { try{conectar();}catch(e){} }, qCanales, qProbarPedidos, tvOn, tvUrl, LS, SS, qCfg, yCfg, yTok, yConectar, cola, ordenJusto, mzEmpezo, mzTermino, mzProgreso, yLista, ytAgregar, ySearch, yGet, AUTO, renderMusica, esperarYT: () => cadena, yFuente: () => yFuente, ytDur, ytPosicionSiguiente, ytTanda: () => ytTanda, procesar, notifPedidos, notifMusica, agregarCancion, mzAprobar, mzPrecios, mzQuitarPago };
 // 🔄 1.95.1: la cuenta en vivo sale a TODOS los códigos conocidos de la mesa (los de este equipo, los QR fijados y los que
 // compartieron los demás equipos en data.qrCodigos). Antes salía solo al código de este equipo: si el QR pegado en la mesa
 // lo imprimió otro celular, el cliente nunca veía su cuenta.

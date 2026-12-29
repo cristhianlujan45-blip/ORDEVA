@@ -14,6 +14,8 @@ const SUF=dom?'dom':mesa;
 // Canciones por mesa cada 15 min: lo decide el negocio (Ajustes → Música) y llega con la carta (cat.cl) o con la cuenta
 // en vivo de la mesa (snap.cm). 0 = sin límite.
 const MAXC=()=>{try{if(snap&&+snap.cm>0)return +snap.cm;}catch(e){}try{if(cat&&cat.cl!=null)return +cat.cl>0?+cat.cl:0;}catch(e){}return 10;};   // sin dato: 10 (lo que trae ORDEVA)
+// 💰 Rocola cobrada (opcional): la carta trae cb {c: precio normal, p: de primera} solo si el local la encendió.
+const COBRO=()=>{try{if(cat&&cat.cb&&+cat.cb.c>0)return{c:Math.round(+cat.cb.c),p:Math.round(+cat.cb.p)||Math.round(+cat.cb.c)};}catch(e){}return null;};
 const V=15*6e4,K='canc_'+SUF,KR='rondas_'+SUF,KH='hist_'+SUF,VIDA_RONDA=12*36e5;
 const $=i=>document.getElementById(i);
 const jget=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
@@ -43,6 +45,13 @@ const DICT_SRC={
   domEnviar:["Enviar pedido a domicilio","Send delivery order","Enviar pedido para entrega","Envoyer la commande","提交外送订单","डिलीवरी ऑर्डर भेजें"],
   domFaltan:["Escribe tu nombre y la dirección de entrega.","Enter your name and delivery address.","Escreva seu nome e o endereço de entrega.","Indiquez votre nom et l’adresse de livraison.","请填写姓名和配送地址。","अपना नाम और डिलीवरी पता लिखें।"],
   tabPedido:["Pedido","Order","Pedido","Commande","订单","ऑर्डर"],
+  cobroCada:["💰 Cada canción: {c}","💰 Each song: {c}","💰 Cada música: {c}","💰 Chaque chanson : {c}"],
+  cobroPrimera:["⭐ De primera, con dedicatoria en el TV: {p}","⭐ Play it next, with a dedication on the TV: {p}","⭐ Na frente, com dedicatória na TV: {p}","⭐ En premier, avec dédicace sur la TV : {p}"],
+  cobroDed:["Tu dedicatoria (sale en el TV)","Your dedication (shown on the TV)","Sua dedicatória (aparece na TV)","Votre dédicace (affichée sur la TV)"],
+  cobroComo:["Pídela y transfiere el valor exacto. Suena cuando el local confirme tu pago.","Request it and transfer the exact amount. It plays once the staff confirm your payment.","Peça e transfira o valor exato. Toca quando o local confirmar o pagamento.","Demandez-la et virez le montant exact. Elle passe quand l’équipe confirme le paiement."],
+  cobroMesero:["Pídela y paga el valor al mesero. Suena cuando el local confirme tu pago.","Request it and pay the waiter. It plays once the staff confirm your payment.","Peça e pague ao garçom. Toca quando o local confirmar o pagamento.","Demandez-la et payez le serveur. Elle passe quand l’équipe confirme le paiement."],
+  cobroEnviada:["✅ Pedida. Ahora transfiere {m}{a}. Suena cuando el local confirme tu pago.","✅ Requested. Now transfer {m}{a}. It plays once the staff confirm your payment.","✅ Pedida. Agora transfira {m}{a}. Toca quando o local confirmar o pagamento.","✅ Demandée. Virez maintenant {m}{a}. Elle passe quand l’équipe confirme le paiement."],
+  cobroEnviadaMesero:["✅ Pedida. Paga {m} al mesero. Suena cuando el local confirme tu pago.","✅ Requested. Pay {m} to the waiter. It plays once the staff confirm your payment.","✅ Pedida. Pague {m} ao garçom. Toca quando o local confirmar o pagamento.","✅ Demandée. Payez {m} au serveur. Elle passe quand l’équipe confirme le paiement."],
   tabCancion:["Canción","Song","Canção","Chanson","点歌","गाना"],
   tabCuenta:["Mi cuenta","My bill","Minha conta","Mon addition","我的账单","मेरा बिल"],
   repetirRonda:["Repetir la misma ronda","Repeat the same round","Repetir a mesma rodada","Répéter la même tournée","重复上一轮","वही राउंड दोहराएँ"],
@@ -697,8 +706,24 @@ $('ronda').onclick=()=>{
   try{$('lines').scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}
 };
 
+/* 💰 Rocola cobrada: precio, «de primera» con dedicatoria y a dónde transferir (Nequi del QR o llave Bre-B). */
+function cobroDestino(){const ll=llaveBreb();return nq?' a Nequi '+nq+(nqn?' ('+nqn+')':''):ll?' a la llave Bre-B '+ll:'';}
+function pintarCobro(){
+  const box=$('cobroBox');if(!box)return;const cb=COBRO();
+  box.hidden=!cb||dom;if(box.hidden)return;
+  $('cobroH').textContent=t('cobroCada',{c:fm(cb.c)});
+  $('cobroPrimeraTxt').textContent=t('cobroPrimera',{p:fm(cb.p)});
+  $('cobroDed').placeholder=t('cobroDed');$('cobroDed').hidden=!$('cobroPrimera').checked;
+  const pg=$('cobroPago');pg.textContent='';const ll=llaveBreb();
+  pg.appendChild(h('span',null,(nq||ll)?t('cobroComo'):t('cobroMesero')));
+  const op=(lbl,val)=>{const r=h('span',null,lbl+' '+val+' ');const b=h('button','nequi-btn',t('copiar'));b.type='button';b.onclick=()=>copiarTexto(val,b);r.appendChild(b);pg.appendChild(r);};
+  if(nq)op('💜 Nequi',nq);else if(ll)op('🔑 Bre-B',ll);
+}
+$('cobroPrimera').onchange=()=>{$('cobroDed').hidden=!$('cobroPrimera').checked;if($('cobroPrimera').checked)try{$('cobroDed').focus()}catch(e){}};
+
 /* ---------- Pestañas ---------- */
 function info(){
+  try{pintarCobro()}catch(e){}
   // 🎵 2.0.32: un aviso de error reciente («ya está en la cola», cupo lleno…) no se tapa con «Llevas N de M» cuando llega la cuenta.
   if(modo=='c'){pintarCupos();if(lastMsg&&lastMsg.cl==='err'&&Date.now()-lastMsg.at<12000)return;const m=MAXC();setMsg(()=>m?t('cancionesEstado',{u:usadas(),max:m}):t('cancionesLibre'),'')}
 }
@@ -727,8 +752,8 @@ let playCargado=null;
 function cargarPlay(){
   if(playCargado)return playCargado;
   playCargado=new Promise((res,rej)=>{
-    const l=document.createElement('link');l.rel='stylesheet';l.href='play/play.css?v=2.0.39';document.head.appendChild(l);
-    const sc=document.createElement('script');sc.src='play/ordeva-play.js?v=2.0.39';sc.onload=()=>res(window.ordevaPlay);sc.onerror=()=>{playCargado=null;rej(new Error('play'))};document.head.appendChild(sc);
+    const l=document.createElement('link');l.rel='stylesheet';l.href='play/play.css?v=2.0.40';document.head.appendChild(l);
+    const sc=document.createElement('script');sc.src='play/ordeva-play.js?v=2.0.40';sc.onload=()=>res(window.ordevaPlay);sc.onerror=()=>{playCargado=null;rej(new Error('play'))};document.head.appendChild(sc);
   });
   return playCargado;
 }
@@ -931,7 +956,7 @@ $('b').onclick=async()=>{
   else ultimo=tipo+' MESA '+mesa+(txt?': '+txt:'');
   // Pedidos y canciones van como JSON con un ID único: la app del local los suma una sola vez
   // aunque se reintenten, y responde el estado (recibido, en preparación, listo…) por el canal c+'e'.
-  let cuerpo=ultimo,idEnv=null;
+  let cuerpo=ultimo,idEnv=null,cobroEnv=null;
   if(c&&!dom&&(modo=='p'||modo=='c')){
     const id=(modo=='c'?'c':'p')+Date.now().toString(36)+Math.random().toString(36).slice(2,7);idEnv=id;
     if(modo=='p'){
@@ -940,7 +965,9 @@ $('b').onclick=async()=>{
       cuerpo=JSON.stringify({t:'pedido',v:2,id,mesa:+mesa,vm:v,items,total:items.reduce((a,x)=>a+x.q*x.p,0),at:Date.now(),txt:ultimo.slice(0,300)});
       misPedidosAgregar({id,txt:txt.slice(0,120),at:Date.now(),e:'enviado',body:cuerpo});
     } else{const vid=ytElegido&&ytElegido.t===txt?ytElegido.v:null;ytElegido=null;
-      cuerpo=JSON.stringify(Object.assign({t:'cancion',v:2,id,mesa:+mesa,vm:v,s:txt.slice(0,120),at:Date.now()},vid?{vid}:{}));jset(MISC,jget(MISC,[]).concat(id).slice(-12));
+      const cb=COBRO(),pr=!!(cb&&$('cobroPrimera').checked),ded=pr?$('cobroDed').value.replace(/\s+/g,' ').trim().slice(0,60):'';
+      if(cb)cobroEnv={m:pr?cb.p:cb.c};
+      cuerpo=JSON.stringify(Object.assign({t:'cancion',v:2,id,mesa:+mesa,vm:v,s:txt.slice(0,120),at:Date.now()},vid?{vid}:{},cb?{pg:Object.assign({pr:pr?1:0},ded?{d:ded}:{})}:{}));jset(MISC,jget(MISC,[]).concat(id).slice(-12));
       // 🎵 1.95.4: la canción también sale en «Tus pedidos» con su estado (en cola, sonando, ya sonó) y se reenvía si el
       // local no la confirma, igual que un pedido.
       misPedidosAgregar({id,txt:'🎵 '+txt.slice(0,110),at:Date.now(),e:'enviado',body:cuerpo});escucharEstados(true)}
@@ -961,7 +988,8 @@ $('b').onclick=async()=>{
         if(modo=='c')pintarCupos();
         // 🎵 1.95.4: si el local ya la rechazó (música apagada, sin cupo…) mientras terminaba el envío, ese aviso se queda.
         const yaRechazada=modo=='c'&&idEnv&&!jget(MISC,[]).includes(idEnv);
-        if(!yaRechazada)setMsg(()=>(modo=='p'?t('pedEsperando'):t('enviadoOk'))+(modo=='c'&&MAXC()?t('cancionesLlevas',{u:usadas(),max:MAXC()}):''),'ok');
+        if(!yaRechazada&&cobroEnv){const ce=cobroEnv,de=cobroDestino();setMsg(()=>de?t('cobroEnviada',{m:fm(ce.m),a:de}):t('cobroEnviadaMesero',{m:fm(ce.m)}),'ok');$('cobroPrimera').checked=false;$('cobroDed').value='';$('cobroDed').hidden=true;}
+        else if(!yaRechazada)setMsg(()=>(modo=='p'?t('pedEsperando'):t('enviadoOk'))+(modo=='c'&&MAXC()?t('cancionesLlevas',{u:usadas(),max:MAXC()}):''),'ok');
         if(modo=='p')escucharEstados();
         try{ mesoraCelebrar(modo=='c'?['🎵','🎶','✨']:dom?['🛵','🎉','✨']:['🎉','✨','🍻']); }catch(e){}
         return;
@@ -1158,6 +1186,7 @@ function aplicarMusicaCliente(){
   const on=!dom&&!(cat&&cat.mz===0),tab=$('tc');
   if(!tab)return;
   tab.hidden=!on;
+  try{pintarCobro()}catch(e){}
   if(!on&&modo=='c')set('p');
 }
 function pintarCat(fin){

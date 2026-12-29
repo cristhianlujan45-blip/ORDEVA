@@ -142,10 +142,10 @@
   function pendientes(){ return cola.filter(function(x){ return !tocadas[x.i] && !malos[x.v] && (!actual || x.i !== actual.i); }); }
   function pintar(){
     var p = pendientes();
-    $('next').innerHTML = p.length ? p.slice(0, 6).map(function(x){ return '<li><b>' + esc(x.s) + '</b><span>' + esc(x.m) + '</span></li>'; }).join('') : '<li class="empty">No hay más canciones en cola.</li>';
+    $('next').innerHTML = p.length ? p.slice(0, 6).map(function(x){ return '<li><b>' + esc(x.s) + '</b><span>' + esc(x.m) + (x.dd ? ' · 💌 ' + esc(x.dd) : '') + '</span></li>'; }).join('') : '<li class="empty">No hay más canciones en cola.</li>';
     $('now').style.display = actual ? '' : 'none';
     $('idle').style.display = actual ? 'none' : '';
-    if(actual){ $('nowSong').textContent = actual.s + (actual.a ? ' · ' + actual.a : ''); $('nowMesa').textContent = 'Pedida por ' + actual.m + (p.length ? '  ·  Sigue: ' + p[0].s : ''); }
+    if(actual){ $('nowSong').textContent = actual.s + (actual.a ? ' · ' + actual.a : ''); $('nowMesa').textContent = 'Pedida por ' + actual.m + (actual.dd ? '  ·  💌 ' + actual.dd : '') + (p.length ? '  ·  Sigue: ' + p[0].s : ''); }
     tiempo();
     var vivo = Date.now() - ultimoMsg < 6 * 60000;
     $('dot').className = 'dot ' + (vivo ? 'ok' : 'bad');
